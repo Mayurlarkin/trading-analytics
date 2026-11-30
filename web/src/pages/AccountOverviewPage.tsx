@@ -1,9 +1,7 @@
-import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ApiError } from '../api/http'
-import { useAccount, useEquityCurve, useSummary } from '../api/queries'
+import { useMemo } from 'react'
+import { useOutletContext, useParams } from 'react-router-dom'
+import { useEquityCurve, useSummary } from '../api/queries'
 import type { Summary } from '../api/types'
-import { PeriodFilter } from '../components/PeriodFilter'
 import { StatTile } from '../components/StatTile'
 import { TimeSeriesChart, type SeriesPoint } from '../components/charts/TimeSeriesChart'
 import {
@@ -18,7 +16,8 @@ import {
   formatTick,
   toNumber,
 } from '../lib/format'
-import type { PeriodKey } from '../lib/period'
+import { usePeriod } from '../lib/usePeriod'
+import type { AccountContext } from './AccountLayout'
 
 function tone(value: string | null | undefined): 'good' | 'bad' | undefined {
   const n = toNumber(value)
@@ -80,9 +79,9 @@ function Tiles({ summary }: { summary: Summary }) {
 export function AccountOverviewPage() {
   const params = useParams()
   const id = Number(params.id)
-  const [period, setPeriod] = useState<PeriodKey>('all')
+  const { account } = useOutletContext<AccountContext>()
+  const [period] = usePeriod()
 
-  const account = useAccount(id)
   const summary = useSummary(id, period)
   const curve = useEquityCurve(id, period)
 
@@ -105,126 +104,82 @@ export function AccountOverviewPage() {
     [curve.data],
   )
 
-  if (account.isError) {
-    const missing = account.error instanceof ApiError && account.error.status === 404
-    return (
-      <>
-        <p>
-          <Link to="/">← Accounts</Link>
-        </p>
-        <p role="alert" className="error">
-          {missing ? 'That account does not exist.' : `Could not load the account: ${account.error.message}`}
-        </p>
-      </>
-    )
-  }
-  if (account.isPending) return <p className="muted">Loading…</p>
-
-  const acct = account.data
-  const currency = acct.currency
+  const currency = account.currency
   const stats = summary.data?.stats
   const refreshing = summary.isPlaceholderData || curve.isPlaceholderData
-  const hasNoTradesAtAll = acct.trade_count === 0
   const firstTime = equityPoints[0]?.time
   const lastTime = equityPoints[equityPoints.length - 1]?.time
 
   return (
     <>
-      <p>
-        <Link to="/">← Accounts</Link>
-      </p>
-      <div className="page-head">
-        <div>
-          <h1>{acct.label}</h1>
-          <p className="muted">
-            {[acct.broker, acct.is_demo ? 'Demo' : 'Live', currency].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-      </div>
+      {(summary.isError || curve.isError) && (
+        <p role="alert" className="error">
+          Could not load the figures: {(summary.error ?? curve.error)?.message}{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              void summary.refetch()
+              void curve.refetch()
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      )}
 
-      {hasNoTradesAtAll ? (
-        <div className="card empty">
-          <h2>No trades yet</h2>
-          <p>
-            Bring this account&apos;s history in with an MT5 report (<code>POST /import/mt5-report</code>)
-            or the reporter EA, then come back here. The dashboard import page is the next piece of
-            this project.
-          </p>
-        </div>
-      ) : (
-        <>
-          <PeriodFilter value={period} onChange={setPeriod} />
+      {summary.isPending && !summary.isError && <p className="muted">Loading figures…</p>}
 
-          {(summary.isError || curve.isError) && (
-            <p role="alert" className="error">
-              Could not load the figures: {(summary.error ?? curve.error)?.message}{' '}
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => {
-                  void summary.refetch()
-                  void curve.refetch()
-                }}
-              >
-                Try again
-              </button>
-            </p>
-          )}
+      {summary.data && stats && (
+        <div className={refreshing ? 'is-refreshing' : undefined} aria-busy={refreshing}>
+          {stats.trades === 0 ? (
+            <div className="card empty">
+              <h2>No trades closed in this period</h2>
+              <p>Choose a longer period to see more.</p>
+            </div>
+          ) : (
+            <>
+              <section className="hero" aria-label="Net profit">
+                <p className="hero-label">Net profit</p>
+                <p className={`hero-value tone-${tone(stats.net_profit) ?? 'none'}`}>
+                  {formatSignedMoney(stats.net_profit)} <span className="hero-unit">{currency}</span>
+                </p>
+                <p className="muted">
+                  {stats.trades} trades
+                  {firstTime !== undefined && lastTime !== undefined
+                    ? `, closed ${formatDate(firstTime)} to ${formatDate(lastTime)}`
+                    : ''}
+                </p>
+              </section>
 
-          {summary.isPending && !summary.isError && <p className="muted">Loading figures…</p>}
+              <Tiles summary={summary.data} />
 
-          {summary.data && stats && (
-            <div className={refreshing ? 'is-refreshing' : undefined} aria-busy={refreshing}>
-              {stats.trades === 0 ? (
-                <div className="card empty">
-                  <h2>No trades closed in this period</h2>
-                  <p>Choose a longer period to see more.</p>
-                </div>
-              ) : (
+              {equityPoints.length > 0 && (
                 <>
-                  <section className="hero" aria-label="Net profit">
-                    <p className="hero-label">Net profit</p>
-                    <p className={`hero-value tone-${tone(stats.net_profit) ?? 'none'}`}>
-                      {formatSignedMoney(stats.net_profit)} <span className="hero-unit">{currency}</span>
-                    </p>
-                    <p className="muted">
-                      {stats.trades} trades
-                      {firstTime !== undefined && lastTime !== undefined
-                        ? `, closed ${formatDate(firstTime)} to ${formatDate(lastTime)}`
-                        : ''}
-                    </p>
-                  </section>
-
-                  <Tiles summary={summary.data} />
-
-                  {equityPoints.length > 0 && (
-                    <>
-                      <TimeSeriesChart
-                        title={`Account balance (${currency})`}
-                        valueLabel="Balance"
-                        points={equityPoints}
-                        color="var(--series-1)"
-                        reference={{ value: Number(curve.data?.starting_balance ?? 0), label: 'Start' }}
-                        formatValue={(v) => `${formatMoney(v)} ${currency}`}
-                        formatTick={formatTick}
-                      />
-                      <TimeSeriesChart
-                        title="Drawdown from the highest balance"
-                        valueLabel="Drawdown"
-                        points={drawdownPoints}
-                        color="var(--series-2)"
-                        height={170}
-                        hangingFromZero
-                        formatValue={(v) => `${Math.abs(v).toFixed(1)}%`}
-                        formatTick={(v) => `${Math.abs(Math.round(v))}%`}
-                      />
-                    </>
-                  )}
+                  <TimeSeriesChart
+                    title={`Account balance (${currency})`}
+                    valueLabel="Balance"
+                    points={equityPoints}
+                    color="var(--series-1)"
+                    reference={{ value: Number(curve.data?.starting_balance ?? 0), label: 'Start' }}
+                    formatValue={(v) => `${formatMoney(v)} ${currency}`}
+                    formatTick={formatTick}
+                  />
+                  <TimeSeriesChart
+                    title="Drawdown from the highest balance"
+                    valueLabel="Drawdown"
+                    points={drawdownPoints}
+                    color="var(--series-2)"
+                    height={170}
+                    hangingFromZero
+                    formatValue={(v) => `${Math.abs(v).toFixed(1)}%`}
+                    formatTick={(v) => `${Math.abs(Math.round(v))}%`}
+                  />
                 </>
               )}
-            </div>
+            </>
           )}
-        </>
+        </div>
       )}
     </>
   )

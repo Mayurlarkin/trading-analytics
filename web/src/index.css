@@ -505,3 +505,82 @@ input[inputmode] {
     flex-direction: column;
   }
 }
+
+/* --- tabs, trades table, breakdown ---------------------------------------------------- */
+.tabs {
+  display: flex;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--grid);
+  margin: 0.5rem 0 1rem;
+}
+.tabs a {
+  padding: 0.5rem 0.1rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tabs a:hover {
+  color: var(--text-primary);
+}
+.tabs a.active {
+  color: var(--text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5rem;
+}
+.select-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin: 0.5rem 0 1rem;
+}
+.select-label select {
+  font: inherit;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+.sort-button {
+  font: inherit;
+  font-weight: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.sort-button:hover {
+  text-decoration: underline;
+}
+.trades-table td,
+.trades-table th {
+  white-space: nowrap;
+}
+.pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.75rem 0 1.5rem;
+}
+.pager > div {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.chart-note {
+  margin: 0.25rem 0;
+}
+.data-table tbody th {
+  font-weight: 500;
+}

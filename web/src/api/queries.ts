@@ -1,7 +1,19 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/useAuth'
-import { periodQuery, type PeriodKey } from '../lib/period'
-import type { Account, AccountCreate, EquityCurve, Summary, User } from './types'
+import { periodParams, periodQuery, queryString, type PeriodKey } from '../lib/period'
+import type {
+  Account,
+  AccountCreate,
+  Breakdown,
+  BreakdownBy,
+  Direction,
+  EquityCurve,
+  ResultFilter,
+  Summary,
+  TradeSort,
+  TradesPage,
+  User,
+} from './types'
 
 export function useMe() {
   const { request, token } = useAuth()
@@ -62,5 +74,48 @@ export function useCreateAccount() {
     mutationFn: (payload: AccountCreate) =>
       request<Account>('/accounts', { method: 'POST', json: payload }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+  })
+}
+
+export function useBreakdown(id: number, by: BreakdownBy, period: PeriodKey, timezone: string) {
+  const { request, token } = useAuth()
+  // The clock only matters for the groupings that depend on the time of day.
+  const query = queryString({ by, ...periodParams(period), tz: by === 'instrument' ? undefined : timezone })
+  return useQuery({
+    queryKey: ['accounts', id, 'breakdown', query],
+    queryFn: () => request<Breakdown>(`/accounts/${id}/breakdown${query}`),
+    enabled: token !== null && Number.isInteger(id),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export interface TradesQuery {
+  period: PeriodKey
+  symbol?: string
+  direction?: Direction
+  result?: ResultFilter
+  sort: TradeSort
+  order: 'asc' | 'desc'
+  limit: number
+  offset: number
+}
+
+export function useTrades(id: number, q: TradesQuery) {
+  const { request, token } = useAuth()
+  const query = queryString({
+    ...periodParams(q.period),
+    symbol: q.symbol,
+    direction: q.direction,
+    result: q.result,
+    sort: q.sort,
+    order: q.order,
+    limit: q.limit,
+    offset: q.offset,
+  })
+  return useQuery({
+    queryKey: ['accounts', id, 'trades', query],
+    queryFn: () => request<TradesPage>(`/accounts/${id}/trades${query}`),
+    enabled: token !== null && Number.isInteger(id),
+    placeholderData: keepPreviousData,
   })
 }

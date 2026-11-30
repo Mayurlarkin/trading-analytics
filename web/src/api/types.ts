@@ -99,3 +99,46 @@ export interface EquityCurve {
   starting_balance: string
   points: EquityPoint[]
 }
+
+export type Direction = 'buy' | 'sell'
+export type ResultFilter = 'win' | 'loss' | 'breakeven'
+export type TradeSort = 'close_time' | 'open_time' | 'profit' | 'net'
+export type BreakdownBy = 'instrument' | 'session' | 'weekday' | 'hour'
+
+export interface Trade {
+  ticket: number
+  symbol: string
+  instrument: string
+  direction: Direction
+  volume: string
+  open_time: string
+  close_time: string
+  open_price: string
+  close_price: string
+  sl: string | null
+  tp: string | null
+  commission: string
+  swap: string
+  profit: string
+  net: string
+  strategy_tag: string | null
+}
+
+export interface TradesPage {
+  total: number
+  limit: number
+  offset: number
+  items: Trade[]
+}
+
+export interface BreakdownGroup {
+  key: string
+  stats: TradeStats
+}
+
+export interface Breakdown {
+  by: BreakdownBy
+  timezone: string | null
+  currency: string
+  groups: BreakdownGroup[]
+}

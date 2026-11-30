@@ -19,6 +19,15 @@ const DATE_TIME = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'UTC',
 })
 
+const SHORT_DATE_TIME = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'UTC',
+})
+
 export const NO_VALUE = '—'
 
 /** The API sends decimals as strings; only convert to a number to show or to draw. */
@@ -74,6 +83,12 @@ export function formatDate(iso: string | number | null | undefined): string {
 export function formatDateTime(time: string | number): string {
   const date = new Date(time)
   return Number.isNaN(date.getTime()) ? NO_VALUE : `${DATE_TIME.format(date)} UTC`
+}
+
+/** "3 Mar 2026, 09:05" (UTC; for table columns whose header says so). */
+export function formatShortDateTime(time: string | number): string {
+  const date = new Date(time)
+  return Number.isNaN(date.getTime()) ? NO_VALUE : SHORT_DATE_TIME.format(date)
 }
 
 /** 9001 -> "2h 30m"; under a minute -> "45s". */

@@ -1,4 +1,4 @@
-import type { Account, EquityCurve, Summary } from '../api/types'
+import type { Account, Breakdown, BreakdownBy, BreakdownGroup, EquityCurve, Summary, Trade, TradeStats, TradesPage } from '../api/types'
 
 // Invented figures (they are not from any real account).
 export const ACCOUNT: Account = {
@@ -77,4 +77,65 @@ export function curve(): EquityCurve {
       }
     }),
   }
+}
+
+/** Stats for one group of a breakdown (invented numbers; override what a test cares about). */
+export function groupStats(overrides: Partial<TradeStats> = {}): TradeStats {
+  return { ...SUMMARY.stats, ...overrides }
+}
+
+export function group(key: string, overrides: Partial<TradeStats> = {}): BreakdownGroup {
+  return { key, stats: groupStats(overrides) }
+}
+
+const EMPTY: Partial<TradeStats> = {
+  trades: 0,
+  wins: 0,
+  losses: 0,
+  breakeven: 0,
+  win_rate: null,
+  net_profit: '0.00',
+  profit_factor: null,
+  expectancy: null,
+}
+
+export function breakdown(by: BreakdownBy, groups: BreakdownGroup[]): Breakdown {
+  return { by, timezone: by === 'instrument' ? null : 'America/New_York', currency: 'ZAR', groups }
+}
+
+export const INSTRUMENT_BREAKDOWN = breakdown('instrument', [
+  group('NAS100', { trades: 6, net_profit: '320.50', win_rate: '0.6667', profit_factor: '2.1000' }),
+  group('XAUUSD', { trades: 3, net_profit: '-1169.12', win_rate: '0.3333', profit_factor: '0.2000' }),
+])
+
+export const WEEKDAY_BREAKDOWN = breakdown('weekday', [
+  group('Monday', { trades: 4, net_profit: '150.00', win_rate: '0.7500', profit_factor: null }),
+  group('Tuesday', { trades: 5, net_profit: '-998.62', win_rate: '0.4000', profit_factor: '0.3000' }),
+  group('Wednesday', EMPTY),
+])
+
+export function trade(ticket: number, overrides: Partial<Trade> = {}): Trade {
+  return {
+    ticket,
+    symbol: 'NAS100.r',
+    instrument: 'NAS100',
+    direction: 'buy',
+    volume: '0.10',
+    open_time: '2026-03-04T09:05:00Z',
+    close_time: '2026-03-04T10:30:00Z',
+    open_price: '18000.00',
+    close_price: '18010.00',
+    sl: null,
+    tp: null,
+    commission: '-1.50',
+    swap: '-0.25',
+    profit: '12.00',
+    net: '10.25',
+    strategy_tag: null,
+    ...overrides,
+  }
+}
+
+export function tradesPage(items: Trade[], total = items.length, offset = 0): TradesPage {
+  return { total, limit: 50, offset, items }
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatDate,
   formatDateTime,
+  formatShortDateTime,
   formatDuration,
   formatMoney,
   formatPercent,
@@ -43,6 +44,9 @@ describe('format', () => {
     expect(formatDate('2026-03-03T23:30:00Z')).toBe('3 Mar 2026')
     expect(formatDate(null)).toBe('—')
     expect(formatDateTime('2026-03-03T09:05:00Z')).toBe('3 Mar 2026, 09:05 UTC')
+    expect(formatShortDateTime('2026-03-03T09:05:00Z')).toBe('3 Mar 2026, 09:05')
+    expect(formatShortDateTime('2026-03-03T23:59:00-05:00')).toBe('4 Mar 2026, 04:59') // shown in UTC
+    expect(formatShortDateTime('nonsense')).toBe('—')
     expect(formatDuration(45)).toBe('45s')
     expect(formatDuration(9001)).toBe('2h 30m')
     expect(formatDuration(3 * 86400 + 7200)).toBe('3d 2h')

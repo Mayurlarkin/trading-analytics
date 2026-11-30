@@ -1,4 +1,5 @@
 import { PERIODS, type PeriodKey } from '../lib/period'
+import { ChipGroup } from './ChipGroup'
 
 interface Props {
   value: PeriodKey
@@ -6,20 +7,6 @@ interface Props {
 }
 
 export function PeriodFilter({ value, onChange }: Props) {
-  return (
-    <div className="filters" role="radiogroup" aria-label="Period">
-      {PERIODS.map(({ key, label }) => (
-        <button
-          key={key}
-          type="button"
-          role="radio"
-          aria-checked={value === key}
-          className={`chip${value === key ? ' is-selected' : ''}`}
-          onClick={() => onChange(key)}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
+  const options = PERIODS.map(({ key, label }) => ({ value: key, label }))
+  return <ChipGroup label="Period" options={options} value={value} onChange={onChange} />
 }
