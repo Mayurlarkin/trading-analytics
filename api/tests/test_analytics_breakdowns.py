@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from app.analytics import (
+    DEFAULT_SESSIONS,
     ClosedTrade,
     Session,
     by_hour,
@@ -52,17 +53,33 @@ def test_hours_include_every_hour_and_respect_summer_time() -> None:
     assert counts(groups) == {"01": 1, "02": 1, "09": 1, "10": 1, "17": 1, "20": 1}
 
 
-def test_sessions_including_the_one_that_wraps_past_midnight() -> None:
+def test_default_sessions_are_the_eas_kill_zones() -> None:
     groups = by_session(ALL)
-    assert [g.key for g in groups] == [
-        "Asia", "London", "New York AM", "New York PM", "After hours",
-    ]  # fmt: skip
+    assert [g.key for g in groups] == ["London", "New York AM", "New York PM", "Other"]
     assert counts(groups) == {
-        "Asia": 2,  # 20:00 and 01:30
         "London": 1,  # 02:15
         "New York AM": 2,  # 09:30 and 10:30
-        "After hours": 1,  # 17:00
+        "Other": 3,  # 01:30, 17:00 and 20:00 are outside every kill zone
     }
+
+
+def test_default_kill_zone_edges() -> None:
+    inside = {"London": (2, 4), "New York AM": (9, 10), "New York PM": (13, 14)}
+    outside = [1, 5, 8, 11, 12, 15]  # one hour either side of each window
+    default = {s.name: s for s in DEFAULT_SESSIONS}
+    for name, hours in inside.items():
+        assert all(default[name].contains(h) for h in hours), name
+    for hour in outside:
+        assert not any(s.contains(hour) for s in DEFAULT_SESSIONS), hour
+    assert [h for h in range(24) if default["New York PM"].contains(h)] == [13, 14]
+    assert [h for h in range(24) if default["London"].contains(h)] == [2, 3, 4]
+    assert [h for h in range(24) if default["New York AM"].contains(h)] == [9, 10]
+
+
+def test_a_session_that_wraps_past_midnight_can_still_be_used() -> None:
+    asia = Session("Asia", 19, 2)
+    groups = by_session(ALL, sessions=[asia])
+    assert counts(groups) == {"Asia": 2, "Other": 4}  # 20:00 and 01:30
 
 
 def test_session_boundaries_are_start_inclusive_end_exclusive() -> None:

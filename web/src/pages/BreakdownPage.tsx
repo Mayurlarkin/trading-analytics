@@ -65,7 +65,9 @@ export function BreakdownPage() {
   const [clock, setClock] = useState('America/New_York')
   const currency = account.currency
 
-  const query = useBreakdown(id, by, period, clock)
+  // The session windows are New York kill zones, so that grouping always uses the New York clock.
+  const queryClock = by === 'session' ? 'America/New_York' : clock
+  const query = useBreakdown(id, by, period, queryClock)
   const data = query.data
   const refreshing = query.isPlaceholderData
 
@@ -104,7 +106,7 @@ export function BreakdownPage() {
       <div className="filter-row">
         <ChipGroup label="Group by" options={GROUPINGS} value={by} onChange={setBy} />
         <ChipGroup label="Measure" options={MEASURES} value={measure} onChange={setMeasure} />
-        {by !== 'instrument' && (
+        {(by === 'weekday' || by === 'hour') && (
           <label className="select-label">
             Clock
             <select value={clock} onChange={(event) => setClock(event.target.value)}>
@@ -117,6 +119,13 @@ export function BreakdownPage() {
           </label>
         )}
       </div>
+
+      {by === 'session' && (
+        <p className="muted">
+          Kill zones in New York time: London 02:00–05:00, New York AM 09:00–11:00, New York PM
+          13:00–15:00. Trades opened at any other hour are grouped as Other.
+        </p>
+      )}
 
       {query.isError && (
         <p role="alert" className="error">

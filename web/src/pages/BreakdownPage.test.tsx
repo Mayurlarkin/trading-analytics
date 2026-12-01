@@ -84,6 +84,27 @@ describe('the breakdown page', () => {
     expect(screen.queryByLabelText('Clock')).toBeNull()
   })
 
+  it('always groups sessions on the New York clock and explains the kill zones', async () => {
+    const { lastCall } = api(byWeekday)
+    renderApp('/accounts/1/breakdown')
+    const user = userEvent.setup()
+    await screen.findByRole('table')
+
+    await user.click(screen.getByRole('radio', { name: 'Weekday' }))
+    await user.selectOptions(await screen.findByLabelText('Clock'), 'UTC')
+    await waitFor(() => expect(lastCall().get('tz')).toBe('UTC'))
+
+    await user.click(screen.getByRole('radio', { name: 'Session' }))
+    await waitFor(() => expect(lastCall().get('by')).toBe('session'))
+    expect(lastCall().get('tz')).toBe('America/New_York')
+    expect(screen.queryByLabelText('Clock')).toBeNull()
+    expect(screen.getByText(/London 02:00–05:00, New York AM 09:00–11:00, New York PM\s+13:00–15:00/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Hour of day' }))
+    await waitFor(() => expect(lastCall().get('by')).toBe('hour'))
+    expect(screen.queryByText(/Kill zones in New York time/)).toBeNull()
+  })
+
   it('sends the period with the request', async () => {
     const { lastCall } = api()
     renderApp('/accounts/1/breakdown?period=30')

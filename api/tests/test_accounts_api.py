@@ -240,14 +240,21 @@ def test_breakdown_by_hour(client, account_and_key, seeded) -> None:
     assert len(groups) == 24 and groups["11"]["trades"] == 8  # every trade opened 11:00 UTC
 
 
-def test_breakdown_by_session_follows_new_york_daylight_saving(
+def test_breakdown_by_hour_follows_new_york_daylight_saving(
     client, account_and_key, seeded
 ) -> None:
-    # 11:00 UTC is 06:00 in New York until 7 March (London session), then 07:00 from the
-    # clocks changing on 8 March (New York AM). Default clock is America/New_York.
+    # 11:00 UTC is 06:00 in New York until 7 March, then 07:00 from the clocks changing on
+    # 8 March. The default clock is America/New_York.
+    groups = groups_of(client, account_and_key[0], seeded, by="hour")
+    assert (groups["06"]["trades"], groups["06"]["net_profit"]) == (5, "-180.00")
+    assert (groups["07"]["trades"], groups["07"]["net_profit"]) == (3, "60.00")
+
+
+def test_breakdown_by_session_uses_the_kill_zones(client, account_and_key, seeded) -> None:
+    # every seeded trade opened at 06:00 or 07:00 New York time, outside all three kill zones
     groups = groups_of(client, account_and_key[0], seeded, by="session")
-    assert (groups["London"]["trades"], groups["London"]["net_profit"]) == (5, "-180.00")
-    assert (groups["New York AM"]["trades"], groups["New York AM"]["net_profit"]) == (3, "60.00")
+    assert list(groups) == ["London", "New York AM", "New York PM", "Other"]
+    assert groups["Other"]["trades"] == 8 and groups["London"]["trades"] == 0
 
 
 @pytest.mark.parametrize(

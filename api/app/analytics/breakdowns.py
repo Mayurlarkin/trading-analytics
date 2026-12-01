@@ -30,14 +30,13 @@ class Session:
         return hour >= self.start_hour or hour < self.end_hour
 
 
-# Default sessions in New York time. They are a starting point; pass your own to match the
-# windows your strategy cares about.
+# Default sessions in New York time: the kill zones the reporter's EA trades in (the EA's inputs
+# are in broker server time, New York + 7 hours, so 09-12, 16-18 and 20-22 there). Trades opened
+# at any other hour are grouped as "Other". Pass your own sessions to match a different strategy.
 DEFAULT_SESSIONS = (
-    Session("Asia", 19, 2),
-    Session("London", 2, 7),
-    Session("New York AM", 7, 12),
-    Session("New York PM", 12, 17),
-    Session("After hours", 17, 19),
+    Session("London", 2, 5),
+    Session("New York AM", 9, 11),
+    Session("New York PM", 13, 15),
 )
 
 
