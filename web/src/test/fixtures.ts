@@ -1,4 +1,4 @@
-import type { Account, Breakdown, BreakdownBy, BreakdownGroup, EquityCurve, Summary, Trade, TradeStats, TradesPage } from '../api/types'
+import type { Account, ApiKey, Breakdown, BreakdownBy, BreakdownGroup, EquityCurve, ImportResult, Summary, Trade, TradeStats, TradesPage } from '../api/types'
 
 // Invented figures (they are not from any real account).
 export const ACCOUNT: Account = {
@@ -139,3 +139,22 @@ export function trade(ticket: number, overrides: Partial<Trade> = {}): Trade {
 export function tradesPage(items: Trade[], total = items.length, offset = 0): TradesPage {
   return { total, limit: 50, offset, items }
 }
+
+export function importResult(overrides: Partial<ImportResult> = {}): ImportResult {
+  return {
+    positions_in_report: 12,
+    created: 10,
+    updated: 2,
+    unchanged: 0,
+    dry_run: true,
+    server_time: 'ny_close',
+    report: { currency: 'ZAR', company: 'Example Broker Ltd', account_kind: 'Demo', margin_mode: 'Hedging' },
+    warnings: [],
+    ...overrides,
+  }
+}
+
+export const API_KEYS: ApiKey[] = [
+  { id: 7, prefix: 'ta_ab12cd34', label: 'MT5 EA', created_at: '2026-03-05T08:00:00Z', revoked_at: null },
+  { id: 5, prefix: 'ta_zz99yy88', label: null, created_at: '2026-02-01T08:00:00Z', revoked_at: '2026-02-10T09:00:00Z' },
+]

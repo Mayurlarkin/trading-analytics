@@ -142,3 +142,51 @@ export interface Breakdown {
   currency: string
   groups: BreakdownGroup[]
 }
+
+/** Only the fields sent are changed; null clears the broker. */
+export interface AccountUpdate {
+  label?: string
+  broker?: string | null
+  currency?: string
+  starting_balance?: string
+  is_demo?: boolean
+  server_timezone?: string
+}
+
+export interface ApiKey {
+  id: number
+  prefix: string
+  label: string | null
+  created_at: string
+  revoked_at: string | null
+}
+
+/** Returned once, when a key is issued: the only time `key` (the secret) is ever shown. */
+export interface ApiKeyCreated extends ApiKey {
+  key: string
+}
+
+export interface ImportReportInfo {
+  currency: string | null
+  company: string | null
+  account_kind: string | null
+  margin_mode: string | null
+}
+
+export interface ImportResult {
+  positions_in_report: number
+  created: number
+  updated: number
+  unchanged: number
+  dry_run: boolean
+  server_time: string
+  report: ImportReportInfo
+  warnings: string[]
+}
+
+/** The API's answer when a report has invalid rows (HTTP 422). */
+export interface ImportRejection {
+  message: string
+  total_errors: number
+  errors: { row: number; message: string }[]
+}

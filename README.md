@@ -2,7 +2,7 @@
 
 Full-stack trade analytics: import MT5 trade history, get equity curves, drawdown and per-instrument / per-session performance stats.
 
-> **Status: dashboard well under way.** Trades arrive from an MT5 report or a live EA through a secured, idempotent API; the analytics engine turns them into equity, drawdown and breakdown statistics; and a React dashboard (login, accounts, overview, a filterable trades table and breakdown charts) shows them. The import page, account settings and API key management come next (see [Roadmap](#roadmap)).
+> **Status: the dashboard is feature-complete.** Trades arrive from an MT5 report or a live EA through a secured, idempotent API; the analytics engine turns them into equity, drawdown and breakdown statistics; and a React dashboard (login, accounts, overview, a filterable trades table, breakdown charts, report import, settings and API keys) shows and manages them. Deployment and hardening come next (see [Roadmap](#roadmap)).
 
 <!-- Add a CI badge once the repo is on GitHub:
 ![CI](https://github.com/<you>/<repo>/actions/workflows/ci.yml/badge.svg) -->
@@ -223,10 +223,12 @@ The analytics endpoints accept `closed_from` (inclusive) and `closed_until` (exc
 Open http://localhost:8080 and log in with the email and password you set (see [API and login](#api-and-login)).
 
 - **Accounts:** your accounts with trade count, starting balance and last close; create a new one (name, currency, starting balance, demo flag, broker server time).
-- **An account has three tabs** (Overview, Trades, Breakdown) and one period filter (all time, 12 months, 90 days, 30 days) that scopes all of them. The period lives in the address (`?period=90`), so the tabs carry it along and a link can be shared. While new figures load, the previous ones stay on screen, dimmed.
+- **An account has five tabs** (Overview, Trades, Breakdown, Import, Settings). One period filter (all time, 12 months, 90 days, 30 days) scopes the first three. The period lives in the address (`?period=90`), so the tabs carry it along and a link can be shared. While new figures load, the previous ones stay on screen, dimmed.
 - **Overview:** net profit, return, win rate, profit factor, expectancy, average win and loss, max drawdown and average holding time, plus a balance chart and a drawdown chart.
 - **Trades:** every closed trade, 50 to a page, newest first. Filter by result (wins, losses, break-even), direction and instrument; sort by opened, closed, profit or net. Times are UTC; costs are commission plus swap; hover an instrument to see the broker's own symbol.
 - **Breakdown:** group the results by instrument, trading session, weekday or hour of day, and chart net profit, win rate, profit factor or trade count. Session, weekday and hour use the time each trade was **opened**, on a clock you choose (New York by default). The same numbers are always in a table below the chart.
+- **Import:** choose an MT5 report (.xlsx) and the broker's server time, then **Check the file**: the API validates it and says how many positions are new, updated or already saved, without saving anything. **Import** is offered only after a check, and only for that file and that server time. A report with invalid rows is refused whole, and the first rows with problems are listed. Importing the same file again is safe.
+- **Settings:** rename the account or change its broker, currency, starting balance, server time or demo flag (only what you change is sent). **API keys** for the reporter EA or scripts: create one (the secret is shown **once**, with a copy button; only a short prefix is shown afterwards) and revoke keys you no longer use, after a confirmation.
 - **Charts** are drawn by hand in SVG (no chart library): hairline grid, a tooltip that follows the mouse or touch, and arrow-key reading for keyboard users. The line charts have a 2px line with a faint wash, an end label and a **Show table** view of the same numbers. Colors come from one colour-blind-checked palette with a dark theme that follows your system setting.
 
 How it talks to the API: `src/api/http.ts` is one small request function (token in, `ApiError` out); `src/auth` holds the login token (in `sessionStorage`, so it ends with the tab) and logs out when the API says the token is no longer valid; `src/api/queries.ts` wraps each endpoint in a TanStack Query hook. Money stays a string until the moment it is drawn or formatted. The API must list the web address in `CORS_ORIGINS` (Compose already does for `http://localhost:8080`; use `localhost`, not `127.0.0.1`).
@@ -291,7 +293,7 @@ CI also builds the full Docker Compose stack against a fresh MySQL, then through
 - [x] **Phase 3b:** manage accounts and API keys, and import reports, with a login
 - [x] **Phase 4a:** React dashboard: login, accounts, overview with balance and drawdown charts
 - [x] **Phase 4b:** account tabs, trades table (filters, sorting, paging) and breakdown charts
-- [ ] **Phase 4c:** import page, account settings and API key management
+- [x] **Phase 4c:** import page (check, then import), account settings and API key management
 - [ ] **Phase 5:** backtester *(stretch)*
 - [ ] **Phase 6:** real-time updates *(stretch)*
 - [ ] **Phase 7:** hardening + free-tier deploy + demo mode

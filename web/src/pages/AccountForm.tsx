@@ -2,8 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useCreateAccount } from '../api/queries'
 import { ApiError } from '../api/http'
 import type { Account } from '../api/types'
-
-const SERVER_TIME_SUGGESTIONS = ['ny_close', 'UTC', 'Europe/London', 'Europe/Athens', 'Europe/Zurich']
+import { SERVER_TIME_SUGGESTIONS } from '../lib/serverTime'
 
 export function AccountForm({
   onCreated,

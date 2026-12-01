@@ -504,16 +504,25 @@ input[inputmode] {
   .form .row {
     flex-direction: column;
   }
+  .form .row.actions {
+    align-items: stretch;
+  }
+  .tabs {
+    gap: 0.7rem;
+    font-size: 0.85rem;
+  }
 }
 
 /* --- tabs, trades table, breakdown ---------------------------------------------------- */
 .tabs {
   display: flex;
   gap: 1.25rem;
+  overflow-x: auto;
   border-bottom: 1px solid var(--grid);
   margin: 0.5rem 0 1rem;
 }
 .tabs a {
+  white-space: nowrap;
   padding: 0.5rem 0.1rem;
   color: var(--text-secondary);
   text-decoration: none;
@@ -583,4 +592,67 @@ input[inputmode] {
 }
 .data-table tbody th {
   font-weight: 500;
+}
+
+/* --- import, settings, API keys ------------------------------------------------------- */
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0.75rem 0;
+}
+.counts dt {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.counts dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.warnings {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+.saved {
+  color: var(--good-text);
+  margin: 0;
+}
+.new-key {
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+.new-key input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--axis);
+  border-radius: 6px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+}
+.is-revoked td {
+  color: var(--text-muted);
+}
+.confirm {
+  white-space: normal;
+}
+input[type='file'] {
+  font: inherit;
+}
+.new-key .row {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.key-form .row {
+  align-items: flex-end;
+}
+.card .table-wrap {
+  margin-top: 1rem;
 }

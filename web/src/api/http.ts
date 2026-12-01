@@ -3,11 +3,14 @@ export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost
 /** An error answer from the API (or status 0 when it could not be reached at all). */
 export class ApiError extends Error {
   readonly status: number
+  /** What the API sent as `detail`, untouched (an object for a rejected import). */
+  readonly detail: unknown
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detail: unknown = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.detail = detail
   }
 }
 
@@ -36,6 +39,8 @@ export interface RequestOptions {
   token?: string | null
   json?: unknown
   form?: Record<string, string>
+  /** A file upload (multipart). The browser sets the Content-Type, with its boundary. */
+  upload?: FormData
   signal?: AbortSignal
 }
 
@@ -49,6 +54,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     body = JSON.stringify(options.json)
   } else if (options.form) {
     body = new URLSearchParams(options.form)
+  } else if (options.upload) {
+    body = options.upload
   }
 
   let response: Response
@@ -75,7 +82,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   if (!response.ok) {
     const detail = data && typeof data === 'object' && 'detail' in data ? data.detail : null
-    throw new ApiError(response.status, errorMessage(detail))
+    throw new ApiError(response.status, errorMessage(detail), detail)
   }
   return data as T
 }

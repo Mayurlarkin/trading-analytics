@@ -11,6 +11,8 @@ export interface Call {
   search: string
   headers: Record<string, string>
   body: string | null
+  /** The fields of a file upload, if the request was one. */
+  upload: FormData | null
 }
 
 type Handler = (call: Call) => { status?: number; body?: unknown } | Promise<{ status?: number; body?: unknown }>
@@ -43,7 +45,8 @@ export function mockApi(routes: Record<string, Handler | unknown>) {
       path: parsed.pathname,
       search: parsed.search,
       headers: Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>)),
-      body: init?.body ? String(init.body) : null,
+      body: init?.body && !(init.body instanceof FormData) ? String(init.body) : null,
+      upload: init?.body instanceof FormData ? init.body : null,
     }
     calls.push(call)
     const route = routes[`${method} ${parsed.pathname}`]
@@ -51,7 +54,10 @@ export function mockApi(routes: Record<string, Handler | unknown>) {
       return new Response(JSON.stringify({ detail: 'not found' }), { status: 404 })
     }
     const result = typeof route === 'function' ? await (route as Handler)(call) : toReply(route)
-    return new Response(JSON.stringify(result.body ?? null), { status: result.status ?? 200 })
+    const status = result.status ?? 200
+    // An answer with no content (204) must not carry a body, or the Response refuses to exist.
+    if (status === 204) return new Response(null, { status })
+    return new Response(JSON.stringify(result.body ?? null), { status })
   })
   vi.stubGlobal('fetch', fetchMock)
   return { calls, fetchMock }

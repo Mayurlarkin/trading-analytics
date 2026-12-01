@@ -52,6 +52,26 @@ describe('request', () => {
     expect(String(formInit.body)).toBe('username=a%40b.c&password=p+w')
   })
 
+  it('sends a file upload as multipart without setting the content type itself', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const upload = new FormData()
+    upload.append('file', new File(['x'], 'report.xlsx'))
+    await request('/up', { method: 'POST', upload })
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.body).toBe(upload)
+    // The browser must add "multipart/form-data; boundary=...": a fixed type would break it.
+    expect(init.headers).not.toHaveProperty('Content-Type')
+  })
+
+  it('keeps the API detail on the error, so a page can show the rows of a rejected import', async () => {
+    const detail = { message: 'invalid rows', total_errors: 1, errors: [{ row: 4, message: 'bad date' }] }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail }), { status: 422 })))
+    const error = (await request('/x').catch((e: unknown) => e)) as ApiError
+    expect(error.message).toBe('invalid rows')
+    expect(error.detail).toEqual(detail)
+  })
+
   it('turns an error answer into an ApiError with the API message', async () => {
     vi.stubGlobal(
       'fetch',

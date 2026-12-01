@@ -22,7 +22,7 @@ export function periodParams(key: PeriodKey, now: Date = new Date()): Record<str
 }
 
 /** "?a=1&b=2" from the given parameters, leaving out any that are undefined ("" if none). */
-export function queryString(params: Record<string, string | number | undefined>): string {
+export function queryString(params: Record<string, string | number | boolean | undefined>): string {
   const search = new URLSearchParams()
   for (const [name, value] of Object.entries(params)) {
     if (value !== undefined) search.set(name, String(value))

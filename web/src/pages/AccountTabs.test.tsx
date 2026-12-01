@@ -20,13 +20,15 @@ function api(extra: Record<string, unknown> = {}) {
 const tab = (name: string) => within(screen.getByRole('navigation', { name: 'Account sections' })).getByRole('link', { name })
 
 describe('the account tabs', () => {
-  it('shows three tabs and marks the current one', async () => {
+  it('shows the tabs and marks the current one', async () => {
     api()
     renderApp('/accounts/1')
     expect(await screen.findByRole('heading', { name: 'Demo account' })).toBeInTheDocument()
     expect(tab('Overview')).toHaveAttribute('href', '/accounts/1')
     expect(tab('Trades')).toHaveAttribute('href', '/accounts/1/trades')
     expect(tab('Breakdown')).toHaveAttribute('href', '/accounts/1/breakdown')
+    expect(tab('Import')).toHaveAttribute('href', '/accounts/1/import')
+    expect(tab('Settings')).toHaveAttribute('href', '/accounts/1/settings')
     expect(tab('Overview')).toHaveAttribute('aria-current', 'page')
     expect(tab('Trades')).not.toHaveAttribute('aria-current')
   })
@@ -91,12 +93,38 @@ describe('the account tabs', () => {
     expect(calls.find((c) => c.path === '/accounts/1/summary')!.search).toBe('')
   })
 
-  it('shows no tabs, only a message, for an account without trades', async () => {
-    api({ 'GET /accounts/1': { ...ACCOUNT, trade_count: 0, last_close_time: null } })
+  it('keeps all the tabs for an account without trades, but shows a pointer instead of figures', async () => {
+    const { calls } = api({ 'GET /accounts/1': { ...ACCOUNT, trade_count: 0, last_close_time: null } })
     renderApp('/accounts/1/trades')
+    const user = userEvent.setup()
     expect(await screen.findByRole('heading', { name: 'No trades yet' })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'Account sections' })).toBeNull()
+    expect(tab('Import')).toBeInTheDocument()
+    expect(tab('Settings')).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Period' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Import tab' })).toHaveAttribute('href', '/accounts/1/import')
+    expect(screen.getByRole('link', { name: 'Settings tab' })).toHaveAttribute('href', '/accounts/1/settings')
+    // No request for figures is made for an account that has none.
+    expect(calls.filter((c) => /trades|summary|breakdown|equity/.test(c.path))).toEqual([])
+
+    await user.click(tab('Settings'))
+    expect(await screen.findByRole('form', { name: 'Account settings' })).toBeInTheDocument()
+  })
+
+  it('shows the period filter on the tabs with figures and not on Import or Settings', async () => {
+    api()
+    renderApp('/accounts/1')
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { name: 'Demo account' })
+    expect(screen.getByRole('radiogroup', { name: 'Period' })).toBeInTheDocument()
+    await user.click(tab('Import'))
+    expect(await screen.findByRole('form', { name: 'Import an MT5 report' })).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Period' })).toBeNull()
+    await user.click(tab('Settings'))
+    await screen.findByRole('form', { name: 'Account settings' })
+    expect(screen.queryByRole('radiogroup', { name: 'Period' })).toBeNull()
+    await user.click(tab('Trades'))
+    expect(await screen.findByRole('radiogroup', { name: 'Period' })).toBeInTheDocument()
   })
 
   it('says so when the account does not exist, whichever tab was asked for', async () => {

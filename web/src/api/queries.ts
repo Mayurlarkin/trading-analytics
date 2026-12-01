@@ -4,10 +4,14 @@ import { periodParams, periodQuery, queryString, type PeriodKey } from '../lib/p
 import type {
   Account,
   AccountCreate,
+  AccountUpdate,
+  ApiKey,
+  ApiKeyCreated,
   Breakdown,
   BreakdownBy,
   Direction,
   EquityCurve,
+  ImportResult,
   ResultFilter,
   Summary,
   TradeSort,
@@ -117,5 +121,73 @@ export function useTrades(id: number, q: TradesQuery) {
     queryFn: () => request<TradesPage>(`/accounts/${id}/trades${query}`),
     enabled: token !== null && Number.isInteger(id),
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useUpdateAccount(id: number) {
+  const { request } = useAuth()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (changes: AccountUpdate) =>
+      request<Account>(`/accounts/${id}`, { method: 'PATCH', json: changes }),
+    // A new starting balance or currency changes every figure, so everything is fetched again.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+  })
+}
+
+export function useApiKeys(id: number) {
+  const { request, token } = useAuth()
+  return useQuery({
+    queryKey: ['accounts', id, 'api-keys'],
+    queryFn: () => request<ApiKey[]>(`/accounts/${id}/api-keys`),
+    enabled: token !== null && Number.isInteger(id),
+  })
+}
+
+export function useCreateApiKey(id: number) {
+  const { request } = useAuth()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (label: string | null) =>
+      request<ApiKeyCreated>(`/accounts/${id}/api-keys`, { method: 'POST', json: { label } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts', id, 'api-keys'] }),
+  })
+}
+
+export function useRevokeApiKey(id: number) {
+  const { request } = useAuth()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (keyId: number) =>
+      request<void>(`/accounts/${id}/api-keys/${keyId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts', id, 'api-keys'] }),
+  })
+}
+
+export interface ImportRequest {
+  file: File
+  /** Empty = use the account's stored rule. */
+  serverTime: string
+  /** true: only check the file and count; nothing is saved. */
+  dryRun: boolean
+}
+
+export function useImportReport(id: number) {
+  const { request } = useAuth()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ file, serverTime, dryRun }: ImportRequest) => {
+      const upload = new FormData()
+      upload.append('file', file)
+      const query = queryString({ server_time: serverTime.trim() || undefined, dry_run: dryRun })
+      return request<ImportResult>(`/accounts/${id}/import/mt5-report${query}`, {
+        method: 'POST',
+        upload,
+      })
+    },
+    // A real import changes the trade count and every figure; a check changes nothing.
+    onSuccess: (result) => {
+      if (!result.dry_run) return queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    },
   })
 }
