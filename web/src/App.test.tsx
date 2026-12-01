@@ -1,10 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { ACCOUNT, SUMMARY, curve } from './test/fixtures'
+import { ACCOUNT, ME, SUMMARY, curve } from './test/fixtures'
 import { HEALTH, mockApi, renderApp } from './test/helpers'
 
-const ME = { id: 1, email: 'trader@example.com' }
 
 function loggedInApi(extra: Record<string, unknown> = {}) {
   return mockApi({

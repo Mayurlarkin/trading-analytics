@@ -4,6 +4,12 @@
 export interface User {
   id: number
   email: string
+  /** True for the public demo login: it can look at everything but change nothing. */
+  read_only: boolean
+}
+
+export interface AuthOptions {
+  demo_available: boolean
 }
 
 export interface TokenResponse {

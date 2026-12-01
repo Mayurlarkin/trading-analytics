@@ -1,6 +1,8 @@
-import type { Account, ApiKey, Breakdown, BreakdownBy, BreakdownGroup, EquityCurve, ImportResult, Summary, Trade, TradeStats, TradesPage } from '../api/types'
+import type { Account, ApiKey, Breakdown, BreakdownBy, BreakdownGroup, EquityCurve, ImportResult, Summary, Trade, TradeStats, TradesPage, User } from '../api/types'
 
 // Invented figures (they are not from any real account).
+export const ME: User = { id: 1, email: 'trader@example.com', read_only: false }
+
 export const ACCOUNT: Account = {
   id: 1,
   label: 'Demo account',

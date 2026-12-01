@@ -1,11 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/useAuth'
+import { request as send } from './http'
 import { periodParams, periodQuery, queryString, type PeriodKey } from '../lib/period'
 import type {
   Account,
   AccountCreate,
   AccountUpdate,
   ApiKey,
+  AuthOptions,
   ApiKeyCreated,
   Breakdown,
   BreakdownBy,
@@ -27,6 +29,21 @@ export function useMe() {
     enabled: token !== null,
     staleTime: Infinity,
   })
+}
+
+/** What the login page may offer. Needs no login; a failure just means "nothing extra". */
+export function useAuthOptions() {
+  return useQuery({
+    queryKey: ['auth-options'],
+    queryFn: () => send<AuthOptions>('/auth/options'),
+    retry: false,
+    staleTime: 60_000,
+  })
+}
+
+/** True when the signed-in person may look but not change anything (the public demo). */
+export function useReadOnly(): boolean {
+  return useMe().data?.read_only === true
 }
 
 export function useAccounts() {

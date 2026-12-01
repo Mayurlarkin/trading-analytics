@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/http'
+import { useAuthOptions } from '../api/queries'
 import { useAuth } from '../auth/useAuth'
 import { SystemStatus } from '../components/SystemStatus'
 
 export function LoginPage() {
-  const { token, login } = useAuth()
+  const { token, login, demoLogin } = useAuth()
+  const options = useAuthOptions()
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/'
@@ -26,6 +28,17 @@ export function LoginPage() {
       void navigate(from, { replace: true })
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Could not log in. Please try again.')
+      setBusy(false)
+    }
+  }
+
+  async function openDemo() {
+    setBusy(true)
+    setError(null)
+    try {
+      await demoLogin() // having a token sends this page on to the accounts
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Could not open the demo. Please try again.')
       setBusy(false)
     }
   }
@@ -65,6 +78,18 @@ export function LoginPage() {
           {busy ? 'Logging in…' : 'Log in'}
         </button>
       </form>
+
+      {options.data?.demo_available && (
+        <div className="card demo-offer">
+          <h2>Just looking?</h2>
+          <p className="muted">
+            Open a read-only demo with invented sample trades. No account or password needed.
+          </p>
+          <button type="button" className="button secondary" onClick={() => void openDemo()} disabled={busy}>
+            Try the demo
+          </button>
+        </div>
+      )}
 
       <SystemStatus />
     </div>

@@ -656,3 +656,22 @@ input[type='file'] {
 .card .table-wrap {
   margin-top: 1rem;
 }
+
+/* The read-only demo notice, under the top bar. */
+.banner {
+  margin: 0;
+  padding: 0.6rem 1.5rem;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  text-align: center;
+}
+.demo-offer {
+  margin-top: 1rem;
+  text-align: center;
+}
+.demo-offer h2 {
+  margin-top: 0;
+  font-size: 1.05rem;
+}

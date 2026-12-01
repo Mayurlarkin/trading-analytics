@@ -11,6 +11,8 @@ RUN npm run build
 
 # Stage 2: serve it with nginx
 FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The image fills ${API_ORIGIN} into this template when it starts (see the file).
+ENV API_ORIGIN=http://localhost:8000
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

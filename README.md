@@ -2,7 +2,7 @@
 
 Full-stack trade analytics: import MT5 trade history, get equity curves, drawdown and per-instrument / per-session performance stats.
 
-> **Status: the dashboard is feature-complete.** Trades arrive from an MT5 report or a live EA through a secured, idempotent API; the analytics engine turns them into equity, drawdown and breakdown statistics; and a React dashboard (login, accounts, overview, a filterable trades table, breakdown charts, report import, settings and API keys) shows and manages them. Deployment and hardening come next (see [Roadmap](#roadmap)).
+> **Status: the dashboard is feature-complete.** Trades arrive from an MT5 report or a live EA through a secured, idempotent API; the analytics engine turns them into equity, drawdown and breakdown statistics; and a React dashboard (login, accounts, overview, a filterable trades table, breakdown charts, report import, settings and API keys) shows and manages them. The API is hardened (login throttling, size limits, security headers) and has a read-only [demo mode](#demo-mode); the free-tier deployment is next (see [Roadmap](#roadmap)).
 
 <!-- Add a CI badge once the repo is on GitHub:
 ![CI](https://github.com/<you>/<repo>/actions/workflows/ci.yml/badge.svg) -->
@@ -175,7 +175,7 @@ Two kinds of caller, two kinds of credential:
 
 A login token cannot send trades and an API key cannot read analytics, so a leaked EA key cannot be used to browse anything. (People can also *manage* accounts, keys and imports with their login, see below.)
 
-**Log in once** (there is no public sign-up yet; users are created from the command line):
+**Log in once** (there is no public sign-up: users are created from the command line with `create-account`, then given a password):
 
 ```
 docker compose exec api python -m app.cli set-password --email you@example.com
@@ -185,8 +185,10 @@ It asks for the password twice and needs 10 to 128 characters. Then open http://
 
 | Endpoint | Returns |
 |---|---|
-| `POST /auth/login` | a login token (valid 8 hours; set `JWT_EXPIRE_MINUTES` to change) |
-| `GET /auth/me` | who you are |
+| `POST /auth/login` | a login token (valid 8 hours; set `JWT_EXPIRE_MINUTES` to change); `429` after too many failures |
+| `GET /auth/me` | who you are, and whether the login is read-only |
+| `GET /auth/options` | whether a demo login is on offer (no login needed) |
+| `POST /auth/demo` | a one-hour read-only demo token, only when the demo is switched on |
 | `GET /accounts` | your accounts, with trade count and last close |
 | `GET /accounts/{id}/summary` | win rate, profit factor, expectancy, streaks, drawdown, recovery factor |
 | `GET /accounts/{id}/equity-curve` | balance after every trade, with running peak and drawdown |
@@ -216,7 +218,24 @@ The analytics endpoints accept `closed_from` (inclusive) and `closed_until` (exc
 - Tokens are signed (HS256) and must carry an expiry; unsigned, tampered, expired and wrong-key tokens are rejected (all tested).
 - Another user's account answers `404`, exactly like one that does not exist.
 - The signing secret has a development default, but the app **refuses to start** with `ENVIRONMENT` set to anything other than `development` unless `JWT_SECRET` is a random value of 32+ characters (see `.env.example`).
-- Not done yet, planned for the hardening phase: login rate limiting and lockout, refresh tokens, and password reset.
+- **Brute-force protection:** five wrong passwords for one email (or twenty from one address) inside 15 minutes lock that email (or address) out with `429` and a `Retry-After`. The email is counted whether or not it exists, so the lock reveals nothing; a locked login is refused before any password hashing, so it costs almost nothing; a correct login clears that email's count. Limits are `LOGIN_MAX_FAILURES_PER_EMAIL`, `LOGIN_MAX_FAILURES_PER_IP` and `LOGIN_WINDOW_SECONDS`. The counters live in the API process's memory, which is right for one process; several workers would each count alone (move the counters to the database or Redis if you ever scale out). Behind a reverse proxy set `TRUST_PROXY_HEADERS=true` so the caller's address is read from the proxy's `X-Forwarded-For` (never turn that on without a proxy, callers could invent it).
+- **Size limits:** request bodies over 1 MB are refused with `413` (uploads of reports get 11 MB), both by the declared `Content-Length` and by counting bytes as they arrive, before the app reads them. The `413` still carries CORS headers so the browser can show it.
+- **Headers:** every answer carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store` and a strict `Content-Security-Policy` (not on the interactive docs, which load from a CDN); outside development also `Strict-Transport-Security`. The web container serves the dashboard with its own policy: scripts and styles only from its own address, API calls only to `API_ORIGIN`.
+- **Start-up checks:** outside development the app refuses a default or short `JWT_SECRET` and a `*` in `CORS_ORIGINS`.
+- Not done yet: refresh tokens, password reset, and an `httpOnly` cookie session (the token currently lives in `sessionStorage`).
+
+## Demo mode
+
+A public demo needs a way to look around without an account and without anyone's real trades. Demo mode is a **read-only user** with a made-up account:
+
+```
+docker compose exec api python -m app.cli seed-demo       # 240 invented trades, safe to repeat
+# then start the API with DEMO_ENABLED=true (in .env, or the environment)
+```
+
+- The sample trades are generated from a fixed seed (always the same figures), open only inside the three kill zones in New York time (so daylight saving is right), and end on the most recent weekday so "last 30 days" is never empty. Running `seed-demo` again later moves the dates forward without adding trades. The result is deliberately ordinary: roughly 42% wins, a profit factor near 1, a drawdown of about 10%.
+- The login page then shows **Try the demo**, which asks `POST /auth/demo` for a one-hour token. No password exists for that user (`demo@demo.invalid`, an address that can never belong to anyone), the endpoint is rate limited per address, and it answers `404` unless the demo is switched on **and** seeded.
+- A read-only user can read everything of its own and is refused with `403` on **every** change: creating accounts, editing them, issuing or revoking keys, importing. The dashboard hides those controls and shows a banner, but the refusal is enforced by the API, not by the page. `seed-demo` refuses to touch an existing user that is not read-only.
 
 ## The dashboard
 
@@ -296,7 +315,10 @@ CI also builds the full Docker Compose stack against a fresh MySQL, then through
 - [x] **Phase 4c:** import page (check, then import), account settings and API key management
 - [ ] **Phase 5:** backtester *(stretch)*
 - [ ] **Phase 6:** real-time updates *(stretch)*
-- [ ] **Phase 7:** hardening + free-tier deploy + demo mode
+- [x] **Phase 7a:** hardening: login throttling, request size limits, security headers, start-up checks
+- [x] **Phase 7b:** read-only demo mode with invented sample data
+- [ ] **Phase 7c:** free-tier deploy (production compose file, HTTPS, CI deploy, EA address)
+- [ ] **Phase 7d:** browser end-to-end test (login, import, overview)
 - [ ] **Phase 8:** portfolio polish
 
 ## Disclaimer

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { RequireAuth } from './auth/RequireAuth'
+import { ChangesOnly } from './components/ChangesOnly'
 import { Layout } from './components/Layout'
 import { AccountLayout } from './pages/AccountLayout'
 import { DataTabs } from './pages/DataTabs'
@@ -24,8 +25,10 @@ function App() {
               <Route path="trades" element={<TradesPage />} />
               <Route path="breakdown" element={<BreakdownPage />} />
             </Route>
-            <Route path="import" element={<ImportPage />} />
-            <Route path="settings" element={<SettingsPage />} />
+            <Route element={<ChangesOnly />}>
+              <Route path="import" element={<ImportPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
           </Route>
         </Route>
       </Route>

@@ -28,6 +28,14 @@ def _fraction(value: Decimal | None) -> Decimal | None:
 class UserOut(BaseModel):
     id: int
     email: str
+    # True for the public demo login: it can look at everything but change nothing.
+    read_only: bool = False
+
+
+class AuthOptions(BaseModel):
+    """What the login page may offer before anyone is signed in."""
+
+    demo_available: bool
 
 
 class TokenOut(BaseModel):

@@ -74,6 +74,18 @@ jobs:
         run: curl --fail --silent http://localhost:8000/health/db
       - name: Web is served
         run: curl --fail --silent http://localhost:8080 | grep -q "Trading Analytics"
+      - name: Web sends its security policy, rendered with the API address
+        run: |
+          headers=$(curl --silent --head http://localhost:8080)
+          echo "$headers"
+          echo "$headers" | grep -i "content-security-policy" | grep -q "connect-src 'self' http://localhost:8000"
+          echo "$headers" | grep -iq "x-content-type-options: nosniff"
+      - name: API sends security headers
+        run: |
+          headers=$(curl --silent --dump-header - --output /dev/null http://localhost:8000/health)
+          echo "$headers"
+          echo "$headers" | grep -iq "x-content-type-options: nosniff"
+          echo "$headers" | grep -iq "cache-control: no-store"
       - name: Create an account and an API key
         run: |
           KEY=$(docker compose exec -T api python -m app.cli create-account \
@@ -174,6 +186,24 @@ jobs:
           test "$(code -X POST $api/ingest/trades -H "X-API-Key: $API_KEY" \
             -H 'Content-Type: application/json' -d @.github/smoke/trades.json)" = "200"
           test "$(code -H "$auth" $api/accounts/999999/api-keys)" = "404"
+      - name: The demo can be seeded, and is not offered while switched off
+        run: |
+          out=$(docker compose exec -T api python -m app.cli seed-demo); echo "$out"
+          echo "$out" | grep -q "240 trades created"
+          again=$(docker compose exec -T api python -m app.cli seed-demo); echo "$again"
+          echo "$again" | grep -q "240 unchanged"
+          test "$(curl --fail --silent http://localhost:8000/auth/options)" = '{"demo_available":false}'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/auth/demo)" = "404"
+      - name: Too many wrong passwords lock a login out
+        run: |
+          for i in 1 2 3 4 5; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/auth/login \
+              -d "username=lockout@example.com" -d "password=wrong-password-$i")
+            test "$status" = "401"
+          done
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/auth/login \
+            -d "username=lockout@example.com" -d "password=wrong-password-6")
+          test "$status" = "429"
       - name: Show logs on failure
         if: failure()
         run: docker compose logs

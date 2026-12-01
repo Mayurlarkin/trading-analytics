@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { ApiError } from '../api/http'
-import { useAccount } from '../api/queries'
+import { useAccount, useReadOnly } from '../api/queries'
 import type { Account } from '../api/types'
 
 /** What the layout hands to the tab pages. */
@@ -9,11 +9,11 @@ export interface AccountContext {
 }
 
 const TABS = [
-  { to: '.', label: 'Overview', end: true },
-  { to: 'trades', label: 'Trades', end: false },
-  { to: 'breakdown', label: 'Breakdown', end: false },
-  { to: 'import', label: 'Import', end: false },
-  { to: 'settings', label: 'Settings', end: false },
+  { to: '.', label: 'Overview', end: true, changes: false },
+  { to: 'trades', label: 'Trades', end: false, changes: false },
+  { to: 'breakdown', label: 'Breakdown', end: false, changes: false },
+  { to: 'import', label: 'Import', end: false, changes: true },
+  { to: 'settings', label: 'Settings', end: false, changes: true },
 ] as const
 
 /** The account's header and tabs; the chosen tab is drawn below. */
@@ -22,6 +22,7 @@ export function AccountLayout() {
   const id = Number(params.id)
   const { search } = useLocation()
   const account = useAccount(id)
+  const readOnly = useReadOnly()
 
   if (account.isError) {
     const missing = account.error instanceof ApiError && account.error.status === 404
@@ -56,7 +57,7 @@ export function AccountLayout() {
 
       {/* The period lives in the address, so the tabs carry it along. */}
       <nav className="tabs" aria-label="Account sections">
-        {TABS.map((tab) => (
+        {TABS.filter((tab) => !(readOnly && tab.changes)).map((tab) => (
           <NavLink key={tab.label} to={{ pathname: tab.to, search }} end={tab.end} relative="route">
             {tab.label}
           </NavLink>

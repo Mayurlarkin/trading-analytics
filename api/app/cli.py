@@ -7,11 +7,13 @@ Examples:
     python -m app.cli update-user --email me@example.com --new-email me@gmail.com
     python -m app.cli stats --account-id 1
     python -m app.cli revoke-api-key ta_AbCdEf12
+    python -m app.cli seed-demo
 """
 
 import argparse
 import getpass
 import sys
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -29,6 +31,7 @@ from app.services.accounts import (
     revoke_api_key,
     update_account,
 )
+from app.services.demo import DEMO_EMAIL, seed_demo
 from app.services.users import WeakPassword, set_password
 from app.timezones import InvalidServerTimeRule
 
@@ -69,6 +72,16 @@ def _build_parser() -> argparse.ArgumentParser:
     user = sub.add_parser("update-user", help="change the login email of a user")
     user.add_argument("--email", required=True, help="the current email")
     user.add_argument("--new-email", required=True)
+
+    demo = sub.add_parser(
+        "seed-demo",
+        help="create (or refresh) the read-only demo user with invented sample trades",
+    )
+    demo.add_argument(
+        "--today",
+        type=date.fromisoformat,
+        help="end the sample history at the last weekday on or before this date (YYYY-MM-DD)",
+    )
 
     stats = sub.add_parser("stats", help="print performance statistics for an account")
     stats.add_argument("--account-id", type=int, required=True)
@@ -191,6 +204,15 @@ def _run(args: argparse.Namespace) -> int:
 
         if args.command == "set-password":
             return _set_password(db, args.email, args.password_stdin)
+
+        if args.command == "seed-demo":
+            account, result = seed_demo(db, args.today)
+            print(
+                f"Demo account #{account.id} for {DEMO_EMAIL}: {result.created} trades created, "
+                f"{result.updated} updated, {result.unchanged} unchanged."
+            )
+            print("Set DEMO_ENABLED=true on the API to offer it on the login page.")
+            return 0
 
         if args.command == "stats":
             return _print_stats(db, args.account_id, args.tz)

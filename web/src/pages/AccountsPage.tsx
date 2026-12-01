@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAccounts } from '../api/queries'
+import { useAccounts, useReadOnly } from '../api/queries'
 import { formatDate, formatMoney } from '../lib/format'
 import { AccountForm } from './AccountForm'
 
@@ -8,12 +8,13 @@ export function AccountsPage() {
   const accounts = useAccounts()
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
+  const readOnly = useReadOnly()
 
   return (
     <>
       <div className="page-head">
         <h1>Accounts</h1>
-        {!creating && (
+        {!creating && !readOnly && (
           <button type="button" className="button" onClick={() => setCreating(true)}>
             New account
           </button>
@@ -34,7 +35,7 @@ export function AccountsPage() {
         </p>
       )}
 
-      {accounts.data && accounts.data.length === 0 && !creating && (
+      {accounts.data && accounts.data.length === 0 && !creating && !readOnly && (
         <div className="card empty">
           <h2>No accounts yet</h2>
           <p>

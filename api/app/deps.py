@@ -39,6 +39,20 @@ def get_current_user(token: str | None = Depends(_bearer), db: Session = Depends
     return user
 
 
+def get_writer(user: User = Depends(get_current_user)) -> User:
+    """Like get_current_user, but refuses read-only users (the public demo) with 403."""
+    if user.is_read_only:
+        raise HTTPException(status_code=403, detail="the demo is read-only: nothing can be changed")
+    return user
+
+
+def _owned_account(db: Session, user: User, account_id: int) -> Account:
+    account = db.scalar(select(Account).where(Account.id == account_id, Account.user_id == user.id))
+    if account is None:
+        raise HTTPException(status_code=404, detail="account not found")
+    return account
+
+
 def get_owned_account(
     account_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ) -> Account:
@@ -46,7 +60,11 @@ def get_owned_account(
 
     Someone else's account answers 404, the same as one that does not exist, so ids cannot be
     probed."""
-    account = db.scalar(select(Account).where(Account.id == account_id, Account.user_id == user.id))
-    if account is None:
-        raise HTTPException(status_code=404, detail="account not found")
-    return account
+    return _owned_account(db, user, account_id)
+
+
+def get_owned_account_to_change(
+    account_id: int, user: User = Depends(get_writer), db: Session = Depends(get_db)
+) -> Account:
+    """Like get_owned_account, for routes that change things: read-only users are refused."""
+    return _owned_account(db, user, account_id)

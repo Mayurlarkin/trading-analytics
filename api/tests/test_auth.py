@@ -31,7 +31,7 @@ def test_login_returns_a_token_that_opens_me(client, user) -> None:
     body = response.json()
     assert body["token_type"] == "bearer" and body["expires_in"] == 8 * 3600
     me = client.get("/auth/me", headers={"Authorization": f"Bearer {body['access_token']}"})
-    assert me.json() == {"id": user.id, "email": "trader@example.com"}
+    assert me.json() == {"id": user.id, "email": "trader@example.com", "read_only": False}
 
 
 def test_email_case_does_not_matter(client, user) -> None:

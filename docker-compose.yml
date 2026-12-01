@@ -30,6 +30,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      # Offers the read-only demo on the login page once `seed-demo` has been run.
+      DEMO_ENABLED: ${DEMO_ENABLED:-false}
     ports:
       - "8000:8000"
     depends_on:
@@ -47,6 +49,9 @@ services:
       context: ./web
       args:
         VITE_API_URL: http://localhost:8000
+    environment:
+      # The one address the page's security policy lets the browser call (same as VITE_API_URL).
+      API_ORIGIN: http://localhost:8000
     ports:
       - "8080:80"
     depends_on:

@@ -56,6 +56,12 @@ export function AuthProvider({
     setToken(response.access_token)
   }, [])
 
+  const demoLogin = useCallback(async () => {
+    const response = await send<TokenResponse>('/auth/demo', { method: 'POST' })
+    storeToken(response.access_token)
+    setToken(response.access_token)
+  }, [])
+
   const request = useCallback(
     async <T,>(path: string, options: RequestOptions = {}): Promise<T> => {
       try {
@@ -69,8 +75,8 @@ export function AuthProvider({
   )
 
   const value = useMemo<AuthValue>(
-    () => ({ token, login, logout, request }),
-    [token, login, logout, request],
+    () => ({ token, login, demoLogin, logout, request }),
+    [token, login, demoLogin, logout, request],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

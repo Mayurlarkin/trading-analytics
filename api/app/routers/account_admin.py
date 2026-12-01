@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, Up
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.deps import get_current_user, get_owned_account
+from app.deps import get_owned_account, get_owned_account_to_change, get_writer
 from app.models import Account, User
 from app.routers.accounts import _account_out, _account_rows
 from app.routers.imports import SERVER_TIME_HELP, run_mt5_import
@@ -36,7 +36,7 @@ router = APIRouter(prefix="/accounts", tags=["account management"])
 
 @router.post("", response_model=AccountOut, status_code=201)
 def create_account(
-    payload: AccountCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+    payload: AccountCreate, user: User = Depends(get_writer), db: Session = Depends(get_db)
 ) -> AccountOut:
     """Create an account. It has no API key yet: issue one with POST /accounts/{id}/api-keys."""
     try:
@@ -51,8 +51,8 @@ def create_account(
 @router.patch("/{account_id}", response_model=AccountOut)
 def update_account(
     payload: AccountUpdate,
-    account: Account = Depends(get_owned_account),
-    user: User = Depends(get_current_user),
+    account: Account = Depends(get_owned_account_to_change),
+    user: User = Depends(get_writer),
     db: Session = Depends(get_db),
 ) -> AccountOut:
     """Change some settings of an account; fields you leave out stay as they are.
@@ -79,7 +79,7 @@ def list_keys(
 @router.post("/{account_id}/api-keys", response_model=ApiKeyCreated, status_code=201)
 def create_key(
     payload: ApiKeyCreate | None = None,
-    account: Account = Depends(get_owned_account),
+    account: Account = Depends(get_owned_account_to_change),
     db: Session = Depends(get_db),
 ) -> ApiKeyCreated:
     """Issue a key for an EA or script. The secret is in this response only: store it now."""
@@ -92,7 +92,9 @@ def create_key(
 
 @router.delete("/{account_id}/api-keys/{key_id}", status_code=204)
 def revoke_key(
-    key_id: int, account: Account = Depends(get_owned_account), db: Session = Depends(get_db)
+    key_id: int,
+    account: Account = Depends(get_owned_account_to_change),
+    db: Session = Depends(get_db),
 ) -> Response:
     """Revoke a key: it stops working immediately. Repeating the call is harmless."""
     if revoke_api_key_by_id(db, account, key_id) is None:
@@ -105,7 +107,7 @@ def import_report(
     file: UploadFile = File(description="MT5 History report exported as Excel (.xlsx)"),
     server_time: str | None = Query(default=None, description=SERVER_TIME_HELP),
     dry_run: bool = Query(default=False, description="Validate and count, but save nothing"),
-    account: Account = Depends(get_owned_account),
+    account: Account = Depends(get_owned_account_to_change),
     db: Session = Depends(get_db),
 ) -> Mt5ImportResult:
     """Import an MT5 report into this account, logged in (same rules as /import/mt5-report)."""

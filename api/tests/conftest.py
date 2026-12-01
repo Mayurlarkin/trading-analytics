@@ -104,6 +104,16 @@ def account_and_key(db_session: Session) -> tuple[Account, str]:
 
 
 @pytest.fixture(autouse=True)
+def _fresh_login_throttle() -> Iterator[None]:
+    """Failed-login counters live in memory; every test starts with none."""
+    from app.throttle import get_login_throttle
+
+    get_login_throttle.cache_clear()
+    yield
+    get_login_throttle.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def _cheap_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Real scrypt costs ~0.3 s per hash; tests do dozens of logins, so use a tiny cost."""
     monkeypatch.setattr("app.security.SCRYPT_N", 2**4)

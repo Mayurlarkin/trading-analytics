@@ -11,6 +11,7 @@ from sqlalchemy import (
     Numeric,
     String,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -31,8 +32,11 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True)
-    # Nullable: seeded/demo users have no login. Real sign-up arrives in Phase 3.
+    # Nullable: a user with no password cannot log in with one (the demo user, or one created
+    # but not yet given a password).
     password_hash: Mapped[str | None] = mapped_column(String(255))
+    # A read-only user can look at everything of its own but change nothing (the public demo).
+    is_read_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
     accounts: Mapped[list["Account"]] = relationship(back_populates="user")

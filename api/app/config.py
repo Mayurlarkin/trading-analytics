@@ -21,6 +21,20 @@ class Settings(BaseSettings):
     jwt_secret: str = DEV_JWT_SECRET
     # How long a login lasts. There is no refresh token yet, so people sign in again after this.
     jwt_expire_minutes: int = 480
+    # Brute-force protection on the login: failed attempts allowed per email and per network
+    # address inside the window, after which sign-in answers 429 until the oldest ages out.
+    login_max_failures_per_email: int = 5
+    login_max_failures_per_ip: int = 20
+    login_window_seconds: int = 900
+    # Set only when a reverse proxy you control sits in front of the API (it then supplies the
+    # caller's address in X-Forwarded-For).
+    trust_proxy_headers: bool = False
+    # Request body limits. Uploads (MT5 reports) may be 10 MB plus form overhead; anything else
+    # is small JSON.
+    max_body_bytes: int = 1_000_000
+    max_upload_body_bytes: int = 11 * 1024 * 1024
+    # Offers a read-only demo login (POST /auth/demo) once `seed-demo` has created the data.
+    demo_enabled: bool = False
 
     @field_validator("jwt_secret", mode="before")
     @classmethod
@@ -37,6 +51,8 @@ class Settings(BaseSettings):
                 "JWT_SECRET must be set to a random value of at least 32 characters "
                 "when ENVIRONMENT is not 'development'"
             )
+        if self.environment != "development" and "*" in self.cors_origin_list:
+            raise ValueError("CORS_ORIGINS must list the web address(es), not '*'")
         return self
 
     @property

@@ -1,11 +1,12 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
-import { useMe } from '../api/queries'
+import { useMe, useReadOnly } from '../api/queries'
 import { useAuth } from '../auth/useAuth'
 import { SystemStatus } from './SystemStatus'
 
 export function Layout() {
   const { logout } = useAuth()
   const me = useMe()
+  const readOnly = useReadOnly()
 
   return (
     <div className="shell">
@@ -25,6 +26,12 @@ export function Layout() {
           </button>
         </div>
       </header>
+      {readOnly && (
+        <p className="banner" role="status">
+          You are looking at a read-only demo with invented sample data. Nothing here is real
+          trading, and nothing can be changed.
+        </p>
+      )}
       <main className="page">
         <Outlet />
       </main>
