@@ -1,4 +1,7 @@
 fastapi==0.163.0
+# FastAPI pulls this in unpinned. 1.46.0 (released after our last green run) breaks FastAPI 0.163.0
+# on every request (get_logger() signature changed), so hold it until FastAPI is upgraded.
+opentelemetry-api==1.45.2
 uvicorn[standard]==0.54.0
 sqlalchemy==2.1.8
 pymysql==1.2.4
