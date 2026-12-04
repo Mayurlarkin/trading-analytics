@@ -237,6 +237,10 @@ docker compose exec api python -m app.cli seed-demo       # 240 invented trades,
 - The login page then shows **Try the demo**, which asks `POST /auth/demo` for a one-hour token. No password exists for that user (`demo@demo.invalid`, an address that can never belong to anyone), the endpoint is rate limited per address, and it answers `404` unless the demo is switched on **and** seeded.
 - A read-only user can read everything of its own and is refused with `403` on **every** change: creating accounts, editing them, issuing or revoking keys, importing. The dashboard hides those controls and shows a banner, but the refusal is enforced by the API, not by the page. `seed-demo` refuses to touch an existing user that is not read-only.
 
+## Deploying
+
+A free, always-on setup with automatic HTTPS: either Azure's free account (a small VM plus Azure's managed MySQL, free for 12 months) or Oracle Cloud Always Free (everything on one VM); any Ubuntu server works. One command (`deploy/bootstrap.sh`) installs Docker, writes the settings with generated secrets, and starts the stack behind Caddy, which gets the HTTPS certificates; a nightly backup is scheduled and, if you switch it on, every push to `main` that passes CI redeploys the site. The step-by-step guide, including the free DuckDNS names and the EA's new address, is in [`docs/DEPLOY.md`](docs/DEPLOY.md). The pieces live in `deploy/`.
+
 ## The dashboard
 
 Open http://localhost:8080 and log in with the email and password you set (see [API and login](#api-and-login)).
@@ -317,7 +321,7 @@ CI also builds the full Docker Compose stack against a fresh MySQL, then through
 - [ ] **Phase 6:** real-time updates *(stretch)*
 - [x] **Phase 7a:** hardening: login throttling, request size limits, security headers, start-up checks
 - [x] **Phase 7b:** read-only demo mode with invented sample data
-- [ ] **Phase 7c:** free-tier deploy (production compose file, HTTPS, CI deploy, EA address)
+- [ ] **Phase 7c:** free-tier deploy: production compose files, HTTPS, nightly backups and CI deploy are built for Azure or Oracle (`docs/DEPLOY.md`); waiting for the first live deploy
 - [ ] **Phase 7d:** browser end-to-end test (login, import, overview)
 - [ ] **Phase 8:** portfolio polish
 

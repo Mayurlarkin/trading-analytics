@@ -1,0 +1,37 @@
+# Adds a MySQL container next to the app. Only for servers with 4 GB of memory or more (it
+# is listed in COMPOSE_FILE by bootstrap.sh when you choose "database on this server").
+# Servers with 1 GB (Azure's free VM sizes) should use a managed MySQL instead.
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-trading}
+      MYSQL_USER: ${MYSQL_USER:-trading}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in deploy/.env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in deploy/.env}
+    # Keep MySQL's memory use modest.
+    command: ["--innodb-buffer-pool-size=256M", "--max-connections=50"]
+    # No published ports: only the api container can reach the database.
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      # -h 127.0.0.1 forces a TCP check (see the note in the development compose file).
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  api:
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:

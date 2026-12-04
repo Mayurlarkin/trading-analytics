@@ -1,0 +1,23 @@
+# Caddy gets and renews free HTTPS certificates (Let's Encrypt) by itself.
+# The two host names come from deploy/.env (WEB_HOST, API_HOST); both must already point
+# at this server's public address, and ports 80 and 443 must be open.
+{
+	email {$ACME_EMAIL}
+}
+
+# The dashboard
+{$WEB_HOST} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:80
+}
+
+# The API: the dashboard's calls and the EA's trade uploads
+{$API_HOST} {
+	encode zstd gzip
+	# Backstop in front of the API's own limits (largest allowed upload is 11 MB).
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy api:8000
+}

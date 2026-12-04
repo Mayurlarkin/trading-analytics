@@ -62,6 +62,88 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  deploy-files:
+    name: Deploy files (production compose, Caddyfile, scripts)
+    runs-on: ubuntu-latest
+    env:
+      WEB_HOST: app.example.test
+      API_HOST: api.example.test
+      ACME_EMAIL: ci@example.test
+      JWT_SECRET: ci-jwt-secret-that-is-long-enough-0123456789
+      DATABASE_URL: mysql+pymysql://adm:pw@db.example.test:3306/trading?ssl_ca=/etc/ssl/certs/ca-certificates.crt
+      MYSQL_PASSWORD: ci-password
+      MYSQL_ROOT_PASSWORD: ci-root-password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Managed-database layout is valid
+        run: docker compose -f deploy/docker-compose.prod.yml config --quiet
+      - name: Local-database layout is valid and adds the db container
+        run: |
+          docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.local-db.yml config --services | grep -qx db
+          if docker compose -f deploy/docker-compose.prod.yml config --services | grep -qx db; then
+            echo "the managed-database layout must not start a db container"; exit 1
+          fi
+      - name: Missing settings are refused rather than defaulted
+        run: |
+          for name in JWT_SECRET DATABASE_URL WEB_HOST API_HOST ACME_EMAIL; do
+            if env -u "$name" docker compose -f deploy/docker-compose.prod.yml config --quiet 2>/dev/null; then
+              echo "expected a missing $name to be an error"; exit 1
+            fi
+          done
+          if env -u MYSQL_PASSWORD docker compose -f deploy/docker-compose.prod.yml \
+               -f deploy/docker-compose.local-db.yml config --quiet 2>/dev/null; then
+            echo "expected a missing MYSQL_PASSWORD to be an error"; exit 1
+          fi
+      - name: Nothing is published except Caddy's two ports (either layout)
+        run: |
+          check() {
+            python3 -c "
+          import sys, json
+          services = json.load(sys.stdin)['services']
+          published = {n: [p['published'] for p in s.get('ports', [])] for n, s in services.items() if s.get('ports')}
+          print(published)
+          assert published == {'caddy': ['80', '443']}, published
+          "
+          }
+          docker compose -f deploy/docker-compose.prod.yml config --format json | check
+          docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.local-db.yml config --format json | check
+      - name: Plain docker compose uses the files named by COMPOSE_FILE in deploy/.env
+        run: |
+          cd deploy
+          {
+            echo "COMPOSE_FILE=docker-compose.prod.yml:docker-compose.local-db.yml"
+            echo "WEB_HOST=$WEB_HOST"; echo "API_HOST=$API_HOST"; echo "ACME_EMAIL=$ACME_EMAIL"
+            echo "JWT_SECRET=$JWT_SECRET"; echo "DATABASE_URL=$DATABASE_URL"
+            echo "MYSQL_PASSWORD=$MYSQL_PASSWORD"; echo "MYSQL_ROOT_PASSWORD=$MYSQL_ROOT_PASSWORD"
+          } > .env
+          services=$(docker compose config --services | sort | tr '\n' ' ')
+          echo "$services"
+          test "$services" = "api caddy db web "
+          # Without that line the scripts stop instead of guessing (Compose would otherwise pick
+          # up the development compose file from the folder above).
+          sed -i '/^COMPOSE_FILE/d' .env
+          if bash backup.sh 2>/dev/null; then echo "expected backup.sh to refuse"; exit 1; fi
+          rm .env
+      - name: The database address in the settings is read correctly by the scripts
+        run: |
+          cd deploy
+          printf 'DATABASE_URL=mysql+pymysql://adm:p%%40ss%%2Fw%%3Ard@host.example.test:3307/trading?ssl_ca=/x\n' > .env
+          . ./lib.sh
+          mapfile -t parts < <(parse_database_url)
+          rm .env
+          test "${parts[0]}" = "host.example.test"
+          test "${parts[1]}" = "3307"
+          test "${parts[2]}" = "adm"
+          test "${parts[3]}" = "p@ss/w:rd"
+          test "${parts[4]}" = "trading"
+      - name: The Caddyfile is valid
+        run: |
+          docker run --rm -e WEB_HOST -e API_HOST -e ACME_EMAIL \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2 caddy validate --config /etc/caddy/Caddyfile
+      - name: The shell scripts pass shellcheck
+        run: shellcheck -x -P SCRIPTDIR deploy/*.sh
+
   stack:
     name: Full stack smoke test (Docker Compose)
     runs-on: ubuntu-latest

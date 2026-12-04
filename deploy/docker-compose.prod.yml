@@ -1,0 +1,78 @@
+# Production stack: one small Linux server, everything in containers except (optionally) the database.
+#
+#   Internet --443--> caddy (HTTPS, certificates) --> web (static site)  at https://$WEB_HOST
+#                                                 \-> api (FastAPI)      at https://$API_HOST
+#                                                         \-> MySQL: a managed server (DATABASE_URL), or the
+#                                                             db container from docker-compose.local-db.yml
+#
+# deploy/.env decides which files are used (its COMPOSE_FILE line), so from this folder plain
+# `docker compose ...` commands work. See .env.example and docs/DEPLOY.md.
+name: trading-analytics
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    build: ../api
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in deploy/.env}
+      ENVIRONMENT: production
+      # The API refuses to start with a short or default secret in production.
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in deploy/.env (32+ random characters)}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
+      # The only browser origin allowed to call the API.
+      CORS_ORIGINS: https://${WEB_HOST:?set WEB_HOST in deploy/.env}
+      # Caddy sits in front and supplies the real caller address.
+      TRUST_PROXY_HEADERS: "true"
+      DEMO_ENABLED: ${DEMO_ENABLED:-true}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/db')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  web:
+    build:
+      context: ../web
+      args:
+        # Baked into the page at build time: where the browser calls the API.
+        VITE_API_URL: https://${API_HOST:?set API_HOST in deploy/.env}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      # The one address the page's security policy lets the browser call (same as VITE_API_URL).
+      API_ORIGIN: https://${API_HOST}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      WEB_HOST: ${WEB_HOST}
+      API_HOST: ${API_HOST}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates live here; losing this volume only means getting new ones.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - api
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,53 @@
+name: Deploy
+
+# Updates the live server after CI passes on main. Does nothing until you switch it on
+# (see docs/DEPLOY.md, "Automatic deploys"): set the repository variable DEPLOY_ENABLED to
+# true and add the secrets and variables listed there.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to the server
+    runs-on: ubuntu-latest
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    steps:
+      - name: Prepare the SSH connection
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # The server's identity comes from a secret, so a different machine cannot pose as it.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Run deploy/deploy.sh on the server
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" 'bash ~/trading-analytics/deploy/deploy.sh'
+      - name: The live site answers
+        env:
+          WEB_HOST: ${{ vars.WEB_HOST }}
+          API_HOST: ${{ vars.API_HOST }}
+        run: |
+          curl --fail --silent --retry 10 --retry-delay 6 --retry-all-errors "https://$API_HOST/health/db"
+          curl --fail --silent --retry 5 --retry-delay 6 --retry-all-errors "https://$WEB_HOST" | grep -q "Trading Analytics"
+          headers=$(curl --silent --head "https://$WEB_HOST")
+          echo "$headers" | grep -i "content-security-policy" | grep -q "connect-src 'self' https://$API_HOST"
