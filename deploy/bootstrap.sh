@@ -36,6 +36,9 @@ if [ "$mem_mb" -lt 4000 ] && ! swapon --show | grep -q .; then
   sudo mkswap /swapfile >/dev/null
   sudo swapon /swapfile
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+  echo "Added 2 GB of swap."
+else
+  echo "Nothing to do (enough memory, or swap is already on)."
 fi
 
 step "Firewall on the server (ports 80 and 443)"

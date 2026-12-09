@@ -321,7 +321,7 @@ CI also builds the full Docker Compose stack against a fresh MySQL, then through
 - [ ] **Phase 6:** real-time updates *(stretch)*
 - [x] **Phase 7a:** hardening: login throttling, request size limits, security headers, start-up checks
 - [x] **Phase 7b:** read-only demo mode with invented sample data
-- [ ] **Phase 7c:** free-tier deploy: production compose files, HTTPS, nightly backups and CI deploy are built for Azure or Oracle (`docs/DEPLOY.md`); waiting for the first live deploy
+- [x] **Phase 7c:** free-tier deploy on Azure (VM plus managed MySQL, Caddy HTTPS, nightly backups, optional CI deploy); first live deploy done, see `docs/DEPLOY.md`
 - [ ] **Phase 7d:** browser end-to-end test (login, import, overview)
 - [ ] **Phase 8:** portfolio polish
 

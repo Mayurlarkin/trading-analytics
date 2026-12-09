@@ -57,7 +57,7 @@ Create the database before the VM so you know early whether your region offers i
 
 If creation fails with a "region not supported" message, free accounts cannot ask Microsoft to lift a regional limit: pick another region and start again.
 
-When it is ready: open the server, **Settings, Databases, Add**, name it `trading` (collation default).
+When it is ready: open the server, **Settings, Databases, Add**, name it `trading`, and set **Character set `utf8mb4`** with collation **`utf8mb4_0900_ai_ci`** (the form may default to `utf8mb3`, which cannot store emoji or some symbols, for example in an account label).
 
 ## A3. Create the VM
 
@@ -83,11 +83,11 @@ MySQL server, **Settings, Networking, Firewall rules, Add**: name `vm`, start an
 
 ## A5. Sign in to the VM
 
-From PowerShell on your PC, in the folder with the downloaded key (this step stops Windows complaining that the key file is too open):
+From PowerShell on your PC, in the folder with the downloaded key (use your own file name if you named the key pair differently; the `icacls` line stops Windows complaining that the key file is too open). Keep the key outside the repository folder, and never commit it:
 
 ```
-icacls .\trading_key.pem /inheritance:r /grant:r "$($env:USERNAME):R"
-ssh -i .\trading_key.pem azureuser@VM_PUBLIC_IP
+icacls .\trading-v_key.pem /inheritance:r /grant:r "$($env:USERNAME):R"
+ssh -i .\trading-v_key.pem azureuser@VM_PUBLIC_IP
 ```
 
 Continue with **Part C**. When `bootstrap.sh` asks where the database runs, answer **2** and give it the server name (`...mysql.database.azure.com`), the login `tradingadmin`, the password and the database name `trading`.
@@ -125,9 +125,11 @@ cd trading-analytics
 bash deploy/bootstrap.sh
 ```
 
-It asks for the two addresses, an email, and where the database runs; installs Docker; writes `deploy/.env` with generated secrets; schedules the nightly backup; checks the database is reachable (managed database only); builds and starts everything. When it finishes, open your dashboard address. The login page should offer **Try the demo**.
+Answer each question with one line, and do not press Ctrl+Z (it suspends the script; if that happens run `kill %1` and start again, nothing was changed). Right-click pastes in the PowerShell window, and a pasted password shows nothing on screen. It asks for the two addresses, an email, and where the database runs; installs Docker; writes `deploy/.env` with generated secrets; schedules the nightly backup; checks the database is reachable (managed database only); builds and starts everything. When it finishes, open your dashboard address. The login page should offer **Try the demo**.
 
 Copy `deploy/.env` somewhere private (a password manager). It holds the database password and the secret that signs logins.
+
+**Log out and back in once** (`exit`, then `ssh` again). Until you do, `docker` says "permission denied", because the bootstrap just added you to the `docker` group.
 
 ## C3. Create your login and API key
 
@@ -137,7 +139,7 @@ docker compose exec api python -m app.cli create-account --email you@example.com
 docker compose exec api python -m app.cli set-password --email you@example.com
 ```
 
-The first command prints the account's API key **once**; copy it. The second asks for a password (10 or more characters). Then sign in on the dashboard, and use **Import** to back-fill history from an MT5 report.
+Each command must be on one line (a pasted line break turns the rest into a separate command). The first command prints the account's API key **once**; copy it straight into the EA's inputs and do not paste it into chat, tickets or the repository. If a key is ever exposed, revoke it with `python -m app.cli revoke-api-key ta_XXXXXXXX` (the first 11 characters) and create a new one. The second command asks for a password (10 or more characters); make it one you use nowhere else. Then sign in on the dashboard, and use **Import** to back-fill history from an MT5 report.
 
 ## C4. Point the EA at the server
 
@@ -164,7 +166,7 @@ The workflow only runs for the `main` branch, never for pull requests, and the r
 
 - Run one now: `bash ~/trading-analytics/deploy/backup.sh`
 - Restore (replaces the live data): `bash ~/trading-analytics/deploy/restore.sh ~/backups/trading-<date>.sql.gz`
-- **Backups on the same server do not survive losing the server.** Copy one to your PC now and then: `scp -i .\trading_key.pem azureuser@SERVER_IP:backups/trading-*.sql.gz .` (store it somewhere private; it contains your trades).
+- **Backups on the same server do not survive losing the server.** Copy one to your PC now and then: `scp -i .\trading-v_key.pem azureuser@SERVER_IP:backups/trading-*.sql.gz .` (store it somewhere private; it contains your trades).
 
 Practise a restore once, on purpose, before you depend on it.
 
@@ -186,6 +188,7 @@ Practise a restore once, on purpose, before you depend on it.
 - **Browser says the connection timed out:** the ports are closed. On Azure check the VM's Networking tab lists inbound 80 and 443; on Oracle check the two ingress rules in Part B.
 - **Certificate errors or a Caddy log full of ACME failures:** the two names do not point at the server yet, or the ports are closed. Check with `nslookup mytrading.duckdns.org`, fix, then `docker compose restart caddy`. Let's Encrypt rate-limits repeated failures, so fix the cause before retrying.
 - **Dashboard loads but "Failed to fetch" or a CORS error:** `WEB_HOST` in `deploy/.env` must be exactly the address in the browser (no `https://`, no trailing slash), and the images must be rebuilt after changing it (`bash deploy.sh`).
+- **Chrome shows "Dangerous" and "You just entered your password on a deceptive site":** that is Chrome's password-reuse check, not a server fault. The password typed matches one saved for another site, and a brand-new login page on a free DuckDNS name has no reputation yet. Use a password that is unique to this app, click **Site is legitimate**, and test the page in a private window without typing a password.
 - **Locked out after wrong passwords:** the limit is 5 failures per email per 15 minutes. It clears by itself, and also when the API restarts.
 - **The EA says WebRequest failed (error 4060 or 5203):** the URL is missing from MT5's allowed list, or has a trailing slash or a path.
 
