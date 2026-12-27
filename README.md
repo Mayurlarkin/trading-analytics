@@ -37,6 +37,45 @@ The screenshots show the demo account, whose 240 trades are generated from a fix
 | Tooling | Ruff, oxlint, Docker Compose, GitHub Actions |
 | Hosting | Azure free tier: one VM running Caddy (automatic HTTPS), the API and the web container, plus managed MySQL |
 
+## Libraries and packages
+
+The exact versions are pinned in [`api/requirements.txt`](api/requirements.txt) and [`web/package.json`](web/package.json) (with its lock file).
+
+**API (Python 3.12)**
+
+| Package | What it is used for |
+|---|---|
+| FastAPI | web framework; brings Pydantic v2 for request and response validation |
+| Uvicorn | the server that runs the API |
+| SQLAlchemy | database access (ORM and queries) |
+| Alembic | database migrations |
+| PyMySQL, cryptography | MySQL driver; `cryptography` is what PyMySQL needs for MySQL 8's default password login |
+| pydantic-settings | settings from environment variables |
+| PyJWT | signed login tokens |
+| openpyxl, defusedxml | reading MT5 Excel reports; `defusedxml` lets openpyxl parse the uploaded files' XML safely |
+| python-multipart | file uploads |
+| tzdata | the time zone database, so zones such as `America/New_York` work on any system |
+
+Passwords are hashed with `scrypt` and API keys with SHA-256, both from Python's standard library, so there is no extra hashing package.
+
+**API development and tests:** pytest (tests), httpx (HTTP client behind FastAPI's test client), Ruff (linting and formatting).
+
+**Web**
+
+| Package | What it is used for |
+|---|---|
+| React 19, React DOM | the user interface |
+| React Router | pages and links |
+| TanStack Query | loading, caching and refreshing data from the API |
+| Vite, `@vitejs/plugin-react` | development server and production build |
+| TypeScript | typed code |
+
+There is no chart or UI library: the charts and components are written by hand.
+
+**Web development and tests:** Vitest, Testing Library (React, DOM, user-event, jest-dom), jsdom, oxlint.
+
+**Infrastructure:** Docker and Docker Compose, MySQL 8.4, nginx (serves the built web app), Caddy (HTTPS), GitHub Actions (CI), shellcheck (checks the deploy scripts in CI).
+
 ## Architecture
 
 ```mermaid
