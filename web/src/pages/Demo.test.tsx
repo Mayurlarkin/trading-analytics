@@ -42,7 +42,11 @@ describe('the demo login', () => {
     expect(await screen.findByRole('heading', { name: 'Accounts' })).toBeInTheDocument()
     const demoCall = calls.find((c) => c.path === '/auth/demo')
     expect(demoCall?.method).toBe('POST')
-    expect(calls.find((c) => c.path === '/auth/me')?.headers.Authorization).toBe('Bearer demo-token')
+    // The page can show its heading a moment before the "who am I" request has been sent, so
+    // wait for that request instead of assuming it is already in the list.
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === '/auth/me')?.headers.Authorization).toBe('Bearer demo-token'),
+    )
     expect(sessionStorage.getItem('ta.token')).toBe('demo-token')
   })
 
