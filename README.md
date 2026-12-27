@@ -23,7 +23,7 @@ The screenshots show the demo account, whose 240 trades are generated from a fix
 
 > **Status: feature-complete and deployed.** Trades arrive from an MT5 report or a live Expert Advisor through a secured, idempotent API; an analytics engine turns them into equity, drawdown and breakdown statistics; and a React dashboard shows and manages them. The API is hardened (login throttling, size limits, security headers), has a read-only [demo mode](#demo-mode), and runs on a free-tier Azure VM behind automatic HTTPS (see [Deploying](#deploying)). Next up: a browser end-to-end test (see [Roadmap](#roadmap)).
 
-CI badge: add this line once, with your own GitHub user name:
+<!-- CI badge: add this line once, with your own GitHub user name: -->
 [![CI](https://github.com/Mayurlarkin/trading-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-github-user>/trading-analytics/actions/workflows/ci.yml)
 
 ## Stack
