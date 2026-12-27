@@ -23,8 +23,8 @@ The screenshots show the demo account, whose 240 trades are generated from a fix
 
 > **Status: feature-complete and deployed.** Trades arrive from an MT5 report or a live Expert Advisor through a secured, idempotent API; an analytics engine turns them into equity, drawdown and breakdown statistics; and a React dashboard shows and manages them. The API is hardened (login throttling, size limits, security headers), has a read-only [demo mode](#demo-mode), and runs on a free-tier Azure VM behind automatic HTTPS (see [Deploying](#deploying)). Next up: a browser end-to-end test (see [Roadmap](#roadmap)).
 
-<!-- CI badge: add this line once, with your own GitHub user name: -->
-[![CI](https://github.com/Mayurlarkin/trading-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-github-user>/trading-analytics/actions/workflows/ci.yml)
+<!-- CI badge: add this line once, with your own GitHub user name:
+[![CI](https://github.com/<your-github-user>/trading-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-github-user>/trading-analytics/actions/workflows/ci.yml) -->
 
 ## Stack
 
@@ -68,10 +68,10 @@ In production only Caddy publishes ports (80 and 443). The dashboard and the API
 
 ## Decisions and trade-offs
 
-The choices a reviewer is most likely to ask about, with what each one costs.
+Why it is built the way it is, and what each choice costs.
 
 **Data and correctness**
-- **Trades are idempotent by (account, ticket).** An EA that restarts, or a report imported twice, can never duplicate a trade. The cost is that the ticket (MT5's position identifier) must be trusted as the key, and the EA and the importer must agree on it (they do: both use MT5's position identifier).
+- **Trades are idempotent by (account, ticket).** An EA that restarts, or a report imported twice, can never duplicate a trade. The cost is that the ticket (MT5's position identifier) must be trusted as the key, so the EA and the importer both use it.
 - **Broker server time is converted explicitly, never guessed.** MT5 reports carry no timezone, and many brokers run on "New York close" time (UTC+2 in winter, UTC+3 in summer, switching on the *US* daylight-saving dates). A fixed European zone is an hour out for a few weeks every year. Everything is stored as UTC; an import with no rule set is refused. The EA uses the same rule, and a test checks the two implementations against each other across four years of clock changes.
 - **Money is `DECIMAL` end to end** (Python `Decimal`, strings in the JSON), and over-precise values are rejected instead of rounded.
 - **Analytics are pure functions** (trades in, numbers out, no database or web code), so each figure is tested against numbers worked out by hand. They were also cross-checked against the broker's own results block on a real export: all but three figures matched, and the three differences come from the broker counting break-even trades as wins.
@@ -183,14 +183,13 @@ Timestamps here must already carry a timezone offset (they are stored as UTC), s
 
 ### Ingest design notes
 
-- **Idempotent by `(account, ticket)`.** An EA or importer can safely retry or re-send history; identical data is a no-op, changed data updates the row, new data is inserted. A concurrent duplicate insert hits the unique constraint and is retried once.
+The main choices (idempotency, UTC time, exact money, hashed keys) are in [Decisions and trade-offs](#decisions-and-trade-offs). The ingest-specific details:
+
+- **Retries are safe.** Identical data is a no-op, changed data updates the row, new data is inserted. A concurrent duplicate insert hits the unique constraint and is retried once.
 - **One validation path.** The report importer builds the same models the JSON endpoint validates, so both accept and reject exactly the same data.
-- **UTC everywhere.** Timestamps are stored as UTC (MySQL `DATETIME` has no timezone, so a custom column type enforces the convention). Broker clocks are converted explicitly, using a rule that follows US daylight saving, because a fixed European zone is an hour out for a few weeks each spring and autumn (this is covered by tests).
-- **Exact money.** `DECIMAL` columns and Python `Decimal`, never floats. Over-precise values (e.g. 3 decimals on a profit) are rejected rather than silently rounded.
 - **All-or-nothing.** One invalid trade (or report row) rejects the whole request, so a bad batch can't half-apply. The JSON endpoint takes at most 500 trades per request; file imports are not limited by that.
 - **Reconciliation.** Imported profit + commission + swap is compared with the report's own total, so missing or misread rows are caught.
 - **Untrusted uploads.** 10 MB upload limit, the workbook is checked for abnormal expansion (zip bombs) and opened in read-only mode.
-- **API keys are hashed** (SHA-256, fine for 256-bit random keys) and individually revocable.
 - **Migrations are the source of truth.** Tests build the schema with Alembic, a test fails if migrations drift from the models, and the whole suite also runs against real MySQL in CI.
 
 ### Known limitations
