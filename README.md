@@ -2,10 +2,29 @@
 
 Full-stack trade analytics: import MT5 trade history, get equity curves, drawdown and per-instrument / per-session performance stats.
 
-> **Status: the dashboard is feature-complete.** Trades arrive from an MT5 report or a live EA through a secured, idempotent API; the analytics engine turns them into equity, drawdown and breakdown statistics; and a React dashboard (login, accounts, overview, a filterable trades table, breakdown charts, report import, settings and API keys) shows and manages them. The API is hardened (login throttling, size limits, security headers) and has a read-only [demo mode](#demo-mode); the free-tier deployment is next (see [Roadmap](#roadmap)).
+**Live demo: <https://mytrading666.duckdns.org>** (click **Try the demo**: read-only, invented sample data, no sign-up).
 
-<!-- Add a CI badge once the repo is on GitHub:
-![CI](https://github.com/<you>/<repo>/actions/workflows/ci.yml/badge.svg) -->
+<p align="center">
+  <img src="docs/images/overview.png" width="820" alt="Overview page of the demo account: net profit, key statistics, balance chart and drawdown chart">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/breakdown-session.png" alt="Breakdown by trading session (London, New York AM, New York PM) with a chart and a table"></td>
+    <td width="50%"><img src="docs/images/trades.png" alt="Trades table with result, direction and instrument filters"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Results by trading session, on the New York clock</sub></td>
+    <td align="center"><sub>Every closed trade, filterable and sortable</sub></td>
+  </tr>
+</table>
+
+The screenshots show the demo account, whose 240 trades are generated from a fixed seed and are not real trading.
+
+> **Status: feature-complete and deployed.** Trades arrive from an MT5 report or a live Expert Advisor through a secured, idempotent API; an analytics engine turns them into equity, drawdown and breakdown statistics; and a React dashboard shows and manages them. The API is hardened (login throttling, size limits, security headers), has a read-only [demo mode](#demo-mode), and runs on a free-tier Azure VM behind automatic HTTPS (see [Deploying](#deploying)). Next up: a browser end-to-end test (see [Roadmap](#roadmap)).
+
+<!-- CI badge: add this line once, with your own GitHub user name:
+[![CI](https://github.com/<your-github-user>/trading-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-github-user>/trading-analytics/actions/workflows/ci.yml) -->
 
 ## Stack
 
@@ -14,24 +33,63 @@ Full-stack trade analytics: import MT5 trade history, get equity curves, drawdow
 | API | FastAPI, Pydantic v2, SQLAlchemy 2, Alembic (migrations) |
 | Database | MySQL 8.4 |
 | Web | React 19, TypeScript, Vite, React Router, TanStack Query, hand-built SVG charts |
-| Tests | pytest, Vitest + Testing Library |
+| Tests | pytest, Vitest + Testing Library, a full-stack Docker smoke test in CI |
 | Tooling | Ruff, oxlint, Docker Compose, GitHub Actions |
+| Hosting | Azure free tier: one VM running Caddy (automatic HTTPS), the API and the web container, plus managed MySQL |
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  subgraph Sources["Where trades come from"]
+    EA["MT5 + MQL5 reporter EA"]
+    XL["MT5 Excel report"]
+  end
+  Browser["Browser"]
+
+  subgraph VM["Azure VM (Docker Compose)"]
+    Caddy["Caddy<br/>automatic HTTPS"]
+    Web["Web<br/>React app on nginx"]
+    API["FastAPI"]
+  end
+
+  DB[("Managed MySQL<br/>TLS, one allowed IP")]
+
+  EA -->|"POST /ingest/trades<br/>per-account API key"| Caddy
+  XL -->|"upload in the dashboard"| Browser
+  Browser -->|"dashboard host"| Caddy
+  Browser -->|"API host, login token"| Caddy
+  Caddy --> Web
+  Caddy --> API
+  API -->|"SQL"| DB
 ```
-┌──────────────┐   HTTP/JSON   ┌──────────────┐   SQL    ┌──────────┐
-│  React web   │ ────────────▶ │  FastAPI API │ ───────▶ │  MySQL   │
-│  (Vite, TS)  │               │              │          │          │
-└──────────────┘               └──────▲───────┘          └──────────┘
-                       POST /import/mt5-report │ POST /ingest/trades
-                              (API key, both)  │
-                               ┌──────┴───────┐
-                               │ MT5 report / │
-                               │ MQL5 EA /    │
-                               │ scripts      │
-                               └──────────────┘
-```
+
+In production only Caddy publishes ports (80 and 443). The dashboard and the API have their own host names, so the browser's cross-origin rules (CORS and the content security policy) are exercised exactly as in production. For local use, the Compose file in the repository root starts the same pieces without Caddy.
+
+## Decisions and trade-offs
+
+The choices a reviewer is most likely to ask about, with what each one costs.
+
+**Data and correctness**
+- **Trades are idempotent by (account, ticket).** An EA that restarts, or a report imported twice, can never duplicate a trade. The cost is that the ticket (MT5's position identifier) must be trusted as the key, and the EA and the importer must agree on it (they do: both use MT5's position identifier).
+- **Broker server time is converted explicitly, never guessed.** MT5 reports carry no timezone, and many brokers run on "New York close" time (UTC+2 in winter, UTC+3 in summer, switching on the *US* daylight-saving dates). A fixed European zone is an hour out for a few weeks every year. Everything is stored as UTC; an import with no rule set is refused. The EA uses the same rule, and a test checks the two implementations against each other across four years of clock changes.
+- **Money is `DECIMAL` end to end** (Python `Decimal`, strings in the JSON), and over-precise values are rejected instead of rounded.
+- **Analytics are pure functions** (trades in, numbers out, no database or web code), so each figure is tested against numbers worked out by hand. They were also cross-checked against the broker's own results block on a real export: all but three figures matched, and the three differences come from the broker counting break-even trades as wins.
+- **The equity curve is built from closed trades**, not floating profit. That is simpler and exact, but it understates the drawdown a trader lived through between open and close.
+
+**Security**
+- **Two kinds of credential, kept apart.** People log in with email and password (scrypt-hashed, JWT session). Machines, such as the EA, use a per-account API key that can only send trades and import reports. A key cannot read analytics and a login cannot ingest. API keys are stored hashed and shown once.
+- **The login does not reveal whether an email exists** (same answer, same timing), is throttled per email and per address, and the API refuses to start in production with a weak secret or a wildcard CORS setting.
+- **Read-only demo mode is enforced by the API**, not by hiding buttons: every change route answers 403 for the demo user. The demo data is invented from a fixed seed and deliberately ordinary, because a demo that looks like a money machine would mislead.
+
+**Frontend**
+- **Charts are drawn by hand in SVG** instead of using a chart library: full control of tooltips, keyboard reading and a "Show table" view, a colour-blind-checked palette, and no extra dependency. The price is more code to maintain than a library would need.
+
+**Delivery**
+- **Managed MySQL, not a database container, in production.** The free VM has about 1 GiB of memory, which cannot also run MySQL comfortably, so the database lives in Azure's managed service and accepts connections only from the VM's address, only over TLS.
+- **Two host names (dashboard and API) behind one Caddy.** It keeps the browser setup identical to what the tests cover, and gives the EA a base address with no path.
+- **One small server, no failover.** An update restarts the containers for a few seconds. For a personal tool and one trader's EA that is the right size, and the [deploy guide](docs/DEPLOY.md) says what it does and does not cover.
+- **Tests are checked by breaking the code on purpose.** For security-relevant code and the deploy scripts, each rule was deliberately broken to confirm a test fails. That found real gaps in the tests themselves, and a dependency that broke the build once is now pinned.
 
 ## Quick start (Docker)
 
@@ -83,7 +141,7 @@ curl.exe -X POST "http://localhost:8000/import/mt5-report?dry_run=true" -H "X-AP
 The response says how many positions were created, updated or unchanged, plus any warnings:
 
 ```json
-{"positions_in_report": 628, "created": 628, "updated": 0, "unchanged": 0, "dry_run": false,
+{"positions_in_report": 24, "created": 24, "updated": 0, "unchanged": 0, "dry_run": false,
  "server_time": "ny_close", "report": {"currency": "ZAR", "account_kind": "demo", "margin_mode": "hedge", ...},
  "warnings": []}
 ```
@@ -123,7 +181,7 @@ curl.exe -X POST http://localhost:8000/ingest/trades -H "X-API-Key: ta_..." -H "
 
 Timestamps here must already carry a timezone offset (they are stored as UTC), so the sender converts. Sending the same trades again returns `"unchanged":1`.
 
-### Design decisions
+### Ingest design notes
 
 - **Idempotent by `(account, ticket)`.** An EA or importer can safely retry or re-send history; identical data is a no-op, changed data updates the row, new data is inserted. A concurrent duplicate insert hits the unique constraint and is retried once.
 - **One validation path.** The report importer builds the same models the JSON endpoint validates, so both accept and reject exactly the same data.
@@ -137,10 +195,13 @@ Timestamps here must already carry a timezone offset (they are stored as UTC), s
 
 ### Known limitations
 
-- Broker symbols are stored as exported (e.g. `T100.IFX_M`, `WS30.IFX_M`); mapping them to common names such as NAS100 and US30 is planned.
-- Deposits, withdrawals and the starting balance (the report's Deals section) are not imported yet; the equity curve work will need them.
+- Broker symbols are stored as exported (for example `T100.ifx_m`); the analytics group them under common names (suffixes are stripped and an alias table maps `T100` to `NAS100`).
+- Deposits, withdrawals and the starting balance from the report's Deals section are not imported, so the starting balance is entered by hand.
+- The balance curve uses closed trades only (no floating profit).
 - Only English-language `.xlsx` reports are supported; HTML reports are not.
-- The upload limit is enforced by the app; a request-size limit at the web server comes with the deployment hardening phase.
+- There is no public sign-up: accounts are created from the command line. Password reset and refresh tokens are not built, and the login token lives in `sessionStorage`.
+- The login throttle is held in the API process's memory: correct for one process, reset by a restart, and it would need a shared store to run several workers.
+- One server, no automatic failover (see [Decisions and trade-offs](#decisions-and-trade-offs)).
 
 ## Analytics
 
@@ -323,7 +384,7 @@ CI also builds the full Docker Compose stack against a fresh MySQL, then through
 - [x] **Phase 7b:** read-only demo mode with invented sample data
 - [x] **Phase 7c:** free-tier deploy on Azure (VM plus managed MySQL, Caddy HTTPS, nightly backups, optional CI deploy); first live deploy done, see `docs/DEPLOY.md`
 - [ ] **Phase 7d:** browser end-to-end test (login, import, overview)
-- [ ] **Phase 8:** portfolio polish
+- [ ] **Phase 8:** portfolio polish (screenshots, architecture diagram and decisions section done; a short screen recording is still to do)
 
 ## Disclaimer
 
